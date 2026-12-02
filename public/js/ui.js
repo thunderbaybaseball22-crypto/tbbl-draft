@@ -132,8 +132,8 @@ function renderMustChange(shell) {
         if (err && err.code === 'auth/requires-recent-login') throw new Error('For safety, please sign out, sign in again with the temporary password, and choose your new password right away.');
         throw err;
       }
-      $('#shell').innerHTML = '';
-      render();
+      // finishMustChange already re-rendered the full site (its emit); rebuilding the shell again here would
+      // leave the tab content undrawn ("Cannot set properties of null").
       say('Your new password is saved.');
     });
   };

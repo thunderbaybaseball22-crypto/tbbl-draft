@@ -109,6 +109,9 @@ test('the site shows the choose-a-new-password screen first, and the sheet stays
   const ui = readFileSync(new URL('../public/js/ui.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('if (r.mustChange) { ui.built = null; ui.adminBuilt = false; return renderMustChange(shell); }'));
   assert.ok(ui.indexOf('return renderMustChange(shell)') < ui.indexOf("if (!$('#main'))"), 'checked before the main screen is built');
+  // after saving, the site is drawn once by the store's update; clearing the shell again broke the Board tab
+  const mc = ui.slice(ui.indexOf('function renderMustChange'), ui.indexOf('function setupEmail'));
+  assert.ok(!mc.includes("$('#shell').innerHTML = ''"), 'no second rebuild after saving the new password');
   const cli = readFileSync(new URL('../tools/send-temp-passwords.mjs', import.meta.url), 'utf8');
   assert.match(cli, /join\(homedir\(\), '\.tbbl', 'temp-passwords\.csv'\)/);
   // no password value is ever printed or logged (only help text mentions the word)
