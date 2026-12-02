@@ -50,6 +50,17 @@ export function readSheet(text, owners) {
   return { rows, blank, errors };
 }
 
+/**
+ * Has this login really been used? Firebase records a "last sign-in" at the moment a login is made with the
+ * site's old "Create owner logins" button (it signs in once while creating it), so a sign-in within a minute of
+ * creation does not count. metadata = Firebase Auth user.metadata (creationTime, lastSignInTime as date strings).
+ */
+export function realSignIn(metadata) {
+  const last = Date.parse((metadata && metadata.lastSignInTime) || ''), made = Date.parse((metadata && metadata.creationTime) || '');
+  if (!Number.isFinite(last)) return false;
+  return !Number.isFinite(made) || last - made > 60000;
+}
+
 /** The email to one owner. */
 export function composeTempEmail({ email, password, owner, siteUrl }) {
   const site = String(siteUrl || '').replace(/\/+$/, '');

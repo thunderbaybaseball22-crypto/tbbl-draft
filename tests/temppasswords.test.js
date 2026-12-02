@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { sheetTemplate, readSheet, composeTempEmail, runTempPasswords } from '../tools/temp-passwords.mjs';
+import { sheetTemplate, readSheet, composeTempEmail, runTempPasswords, realSignIn } from '../tools/temp-passwords.mjs';
 
 const OWNERS = [
   { email: 'jeff@example.com', teams: ['SCA'], teamNames: { SCA: 'San Carlos Aces' }, manager: 'Jeff Thomas' },
@@ -67,6 +67,15 @@ const rows = () => readSheet(sheet([
   ['JER GOT', 'Rob', 'rob@example.com', 'Tiger-Lake-77'],
   ['COL', 'Casey', 'casey@example.com', 'Pine-River-31'],
 ]), OWNERS).rows;
+
+test('a "sign-in" at the moment the login was created (old Create owner logins button) does not count', () => {
+  const made = 'Thu, 12 Nov 2026 17:08:44 GMT';
+  assert.equal(realSignIn({ creationTime: made, lastSignInTime: made }), false);
+  assert.equal(realSignIn({ creationTime: made, lastSignInTime: 'Thu, 12 Nov 2026 17:09:30 GMT' }), false);
+  assert.equal(realSignIn({ creationTime: made, lastSignInTime: 'Tue, 01 Dec 2026 02:41:00 GMT' }), true);
+  assert.equal(realSignIn({ creationTime: made, lastSignInTime: null }), false);
+  assert.equal(realSignIn({}), false);
+});
 
 test('check mode changes nothing and shows who would be emailed; owners who signed in are skipped', async () => {
   const { io, st } = fakeIo({ users: { 'jeff@example.com': { uid: 'a', signedIn: true }, 'rob@example.com': { uid: 'b', signedIn: false } } });

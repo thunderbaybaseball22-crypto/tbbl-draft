@@ -14,7 +14,7 @@ import { initializeApp, cert } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { openFirestore, failFast } from './firestore-rest.mjs';
 import { loadMailConfig, createTransport } from './mail-config.mjs';
-import { sheetTemplate, readSheet, runTempPasswords } from './temp-passwords.mjs';
+import { sheetTemplate, readSheet, runTempPasswords, realSignIn } from './temp-passwords.mjs';
 
 const SHEET = process.env.TBBL_TEMP_PW_FILE || join(homedir(), '.tbbl', 'temp-passwords.csv');
 const LOG = join(homedir(), '.tbbl', 'temp-passwords.log');
@@ -53,9 +53,12 @@ try {
 
   const io = {
     async getUser(email) {
-      try { const u = await auth.getUserByEmail(email); return { uid: u.uid, signedIn: !!u.metadata.lastSignInTime }; } catch (e) {
+      let u;
+      try { u = await auth.getUserByEmail(email); } catch (e) {
         if (e && e.code === 'auth/user-not-found') return null; throw e;
       }
+      const site = (await db.doc(`logins/${email}`).get()).exists; // the site records each real sign-in
+      return { uid: u.uid, signedIn: site || realSignIn(u.metadata) };
     },
     async createUser(email, password) { return { uid: (await auth.createUser({ email, password })).uid }; },
     async setPassword(uid, password) { await auth.updateUser(uid, { password }); },
