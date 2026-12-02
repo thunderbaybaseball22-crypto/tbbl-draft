@@ -46,6 +46,20 @@ League conventions the importer follows:
 
 **Owners** (e.g. `public/sample/SAMPLE-owners.csv`, or the league's `Abb, TeamName, ManagerName, ManagerEmail` layout): `email` (or `ManagerEmail`) and `team_code` (or `Abb`). One email may own several teams (separate codes with a space or `;`).
 
+## Temporary passwords for every owner
+
+You choose a temporary password per team; each owner is emailed their sign-in email and password, and must choose their own password the first time they sign in.
+
+1. `tools\send-temp-passwords.cmd --template` makes `C:\Users\<you>\.tbbl\temp-passwords.csv` (Team, Manager, Email, Password) from the owners list. It never overwrites an existing sheet.
+2. Open it in Excel or Notepad, type a different password for each team in the **Password** column (at least 8 characters, a mix of characters, not a common password), and save it as CSV. Leave a password blank to skip that team.
+3. `tools\send-temp-passwords.cmd` checks the sheet and lists who would be emailed. Nothing is changed or sent.
+4. `tools\send-temp-passwords.cmd --send`, then type `SEND`. For each owner: the password is set (the login is created if needed), the owner is marked "must change", and the email goes out from the league Gmail account (`mail.json`).
+5. The Owners screen shows **Temporary password emailed, not changed yet** until the owner has chosen their own.
+
+Skipped automatically: owners who have already signed in (they have their own password), rows with a blank password, and owners already sent one who have not changed it yet (add `--resend` to send those again). Running it again only retries the ones that failed.
+
+Security: the sheet holds passwords. It stays in `.tbbl` (outside the project, never on GitHub); delete it once everyone has changed their password. Passwords are never printed or logged (`temp-passwords.log` has emails and outcomes only). Use a different password for each team: a shared one would let any owner sign in as another. The forced change is done by the site; a technically skilled owner could get past the screen without changing it, but they would still only have their own login.
+
 ## Inviting owners (invites that never expire)
 
 Firebase's own password-setup links expire after about an hour, and Firebase does not let you change that. So use the invite instead:

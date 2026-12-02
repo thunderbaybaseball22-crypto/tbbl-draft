@@ -18,7 +18,7 @@ import { planRestart, runPlan, lockedReason, confirmOk } from './lib/restart.js'
 
 const store = {
   fb: null, user: null, isAdmin: false, teams: [], adminEmail: null,
-  config: null, picks: {}, basePlayers: [], removed: {}, presence: {}, invites: {}, queue: { items: [], autoDraft: false }, queues: {}, checks: [], tickAt: null, audit: [], owners: [], emailCfg: null, mailState: null, logins: {}, pwStatus: {}, lock: null, restart: null,
+  config: null, picks: {}, basePlayers: [], removed: {}, presence: {}, invites: {}, mustChange: false, tempPw: [], queue: { items: [], autoDraft: false }, queues: {}, checks: [], tickAt: null, audit: [], owners: [], emailCfg: null, mailState: null, logins: {}, pwStatus: {}, lock: null, restart: null,
   offset: 0, ready: false, error: null,
 };
 const listeners = new Set();
@@ -54,14 +54,16 @@ export async function start(fb) {
   setInterval(syncServerTime, 10 * 60 * 1000);
   onAuthStateChanged(fb.auth, async (u) => {
     unsubs.forEach((f) => f()); unsubs = [];
-    Object.assign(store, { user: u, isAdmin: false, teams: [], adminEmail: null, config: null, picks: {}, basePlayers: [], removed: {}, presence: {}, invites: {}, queue: { items: [], autoDraft: false }, queues: {}, checks: [], tickAt: null, audit: [], owners: [], emailCfg: null, mailState: null, logins: {}, pwStatus: {}, lock: null, restart: null, ready: !u });
+    Object.assign(store, { user: u, isAdmin: false, teams: [], adminEmail: null, config: null, picks: {}, basePlayers: [], removed: {}, presence: {}, invites: {}, mustChange: false, tempPw: [], queue: { items: [], autoDraft: false }, queues: {}, checks: [], tickAt: null, audit: [], owners: [], emailCfg: null, mailState: null, logins: {}, pwStatus: {}, lock: null, restart: null, ready: !u });
     lastBeat = null;
     emit();
     if (!u) return;
     const email = u.email.toLowerCase();
     const { db } = fb;
     try {
-      const [adm, own] = await Promise.all([getDoc(doc(db, 'config', 'admin')), getDoc(doc(db, 'owners', email))]);
+      const [adm, own, mc] = await Promise.all([getDoc(doc(db, 'config', 'admin')), getDoc(doc(db, 'owners', email)),
+        getDoc(doc(db, 'mustChange', email)).catch(() => null)]);
+      store.mustChange = !!(mc && mc.exists()); // signed in with an emailed temporary password: must choose a new one first
       store.adminEmail = adm.exists() ? String(adm.data().email || '').toLowerCase() : null;
       store.isAdmin = store.adminEmail === email;
       store.teams = own.exists() ? own.data().teams || [] : [];
@@ -97,6 +99,7 @@ export async function start(fb) {
         // Status only (never pwRequests, which holds the typed password): the browser never reads a password back.
         sub(collection(db, 'pwStatus'), (s) => { const p = {}; s.forEach((d) => { p[d.id] = d.data(); }); store.pwStatus = p; emit(); });
         sub(collection(db, 'owners'), (s) => { store.owners = s.docs.map((d) => d.data()); emit(); });
+        sub(collection(db, 'mustChange'), (s) => { store.tempPw = s.docs.map((d) => d.id); emit(); });
         sub(collection(db, 'invites'), (s) => { const p = {}; s.forEach((d) => { p[d.id] = d.data(); }); store.invites = p; emit(); });
         sub(collection(db, 'queues'), (s) => { const q = {}; s.forEach((d) => { q[d.id] = { items: d.data().items || [], autoDraft: !!d.data().autoDraft }; }); store.queues = q; emit(); });
         sub(collection(db, 'writeinChecks'), (s) => { store.checks = s.docs.map((d) => d.id); emit(); });
@@ -132,6 +135,12 @@ export async function clearPresence() {
 }
 export const resetPassword = (email) => sendPasswordResetEmail(store.fb.auth, email.trim());
 export const changePassword = (pw) => updatePassword(store.fb.auth.currentUser, pw);
+/** First sign-in with a temporary password: set the owner's own password, then drop the must-change mark. */
+export async function finishMustChange(pw) {
+  await updatePassword(store.fb.auth.currentUser, pw);
+  await deleteDoc(doc(store.fb.db, 'mustChange', store.user.email.toLowerCase()));
+  store.mustChange = false; emit();
+}
 
 /** Create an owner login without signing the commissioner out (uses a throw-away second app instance). */
 export async function createOwnerAccount(email, tempPassword) {

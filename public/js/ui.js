@@ -67,6 +67,7 @@ function render() {
   const r = S.raw();
   const shell = $('#shell');
   if (!r.user) { ui.built = null; ui.adminBuilt = false; return renderLogin(shell); }
+  if (r.mustChange) { ui.built = null; ui.adminBuilt = false; return renderMustChange(shell); }
   if (!$('#main')) {
     shell.innerHTML = `
       <header class="top"><h1>TBBL Draft</h1><div class="who"><span id="who"></span>
@@ -103,6 +104,39 @@ function render() {
   if (!r.config) { $('#main').innerHTML = '<p>The draft has not been set up yet. The commissioner needs to import the draft order and players (Commissioner tab).</p>'; if (r.isAdmin) { ui.tab = 'admin'; } else return; }
   if (ui.built !== ui.tab) { $('#main').innerHTML = skeleton(ui.tab); ui.built = ui.tab; ui.adminBuilt = ui.tab === 'admin'; }
   fill(ui.tab);
+}
+
+/** Signed in with an emailed temporary password: choose a new one before anything else. */
+function renderMustChange(shell) {
+  if ($('#mcform')) return;
+  const email = S.raw().user.email;
+  shell.innerHTML = `<section class="login"><h1>Choose your new password</h1>
+    <p>You signed in with the temporary password from the commissioner's email. Choose your own password to continue. After this, the temporary password no longer works.</p>
+    <form id="mcform"><label>New password <input id="mc-pw" type="password" autocomplete="new-password" maxlength="128" required></label>
+    <label>Type it again <input id="mc-pw2" type="password" autocomplete="new-password" maxlength="128" required></label>
+    <label><input type="checkbox" id="mc-show"> Show while typing</label>
+    <button type="submit">Save my new password</button></form>
+    <ul class="note">${PASSWORD_RULES.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+    <p><button type="button" id="mc-out" class="link">Sign out</button></p>
+    <p id="msg" class="msg" role="alert"></p></section>`;
+  $('#mc-show').onchange = (e) => { $('#mc-pw').type = $('#mc-pw2').type = e.target.checked ? 'text' : 'password'; };
+  $('#mc-out').onclick = () => S.logout();
+  $('#mcform').onsubmit = (e) => {
+    e.preventDefault();
+    run(async () => {
+      const pw = $('#mc-pw').value;
+      if (pw !== $('#mc-pw2').value) throw new Error('The two passwords do not match.');
+      const chk = checkPassword(pw, email);
+      if (!chk.ok) throw new Error(chk.error);
+      try { await S.finishMustChange(pw); } catch (err) {
+        if (err && err.code === 'auth/requires-recent-login') throw new Error('For safety, please sign out, sign in again with the temporary password, and choose your new password right away.');
+        throw err;
+      }
+      $('#shell').innerHTML = '';
+      render();
+      say('Your new password is saved.');
+    });
+  };
 }
 
 /** Invite link: https://<site>/#setup?email=owner@example.com (see tools/invites.mjs). Returns the email or null. */
@@ -526,7 +560,7 @@ function ownersHtml(r) {
     <p class="note">Several teams: codes separated by a space, names in the same order separated by " / ". Changing the email moves the team and the owner's draft list to the new address; the old address can no longer draft.</p></td></tr>`;
   };
   const row = (o) => (ui.editOwner === o.email ? editRow(o) : `<tr><td>${esc((o.teams || []).join(' '))}</td><td>${esc(Object.values(o.teamNames || {}).join(' / '))}</td><td>${esc(o.manager || '')}</td><td>${esc(o.email)}</td>
-    <td>${loginAt(o.email) ? 'Last signed in ' + esc(ET(loginAt(o.email))) : usedSite(o.email) ? 'Has used the site (saved a list or made a pick)' : 'No sign-in recorded'}</td>
+    <td>${loginAt(o.email) ? 'Last signed in ' + esc(ET(loginAt(o.email))) : usedSite(o.email) ? 'Has used the site (saved a list or made a pick)' : 'No sign-in recorded'}${r.tempPw.includes(o.email) ? '<br><strong>Temporary password emailed, not changed yet</strong>' : ''}</td>
     <td>${inviteText(r.invites[o.email])}</td>
     <td><button data-act="ownedit" data-email="${esc(o.email)}"${ui.editOwner ? ' disabled' : ''}>Edit</button> <button data-act="inviteone" data-email="${esc(o.email)}"${inviteBusy(r.invites[o.email]) ? ' disabled' : ''}>${r.invites[o.email] ? 'Invite again' : 'Send invite'}</button> <button data-act="resetone" data-email="${esc(o.email)}">Send set-password email</button> <button data-act="pwopen" data-email="${esc(o.email)}"${pwState(r.pwStatus[o.email]) === 'pending' ? ' disabled' : ''}>Set password</button></td>
     <td>${pwText(r.pwStatus[o.email], o.email)}</td></tr>`);

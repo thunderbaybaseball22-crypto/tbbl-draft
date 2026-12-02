@@ -276,6 +276,13 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // mustChange/{email}: written by tools/send-temp-passwords (admin SDK) when an owner was emailed a temporary
+    // password. The site then makes that owner choose a new one, and deletes this document afterwards.
+    match /mustChange/{key} {
+      allow read, delete: if signedIn() && (key == email() || isAdmin());
+      allow create, update: if false;
+    }
+
     // invites/{email}: owner invites queued from the Owners screen and sent by the ticker (admin SDK, which also
     // records sent / failed). The commissioner can only queue one (state pending) for a listed owner, or delete it.
     match /invites/{key} {
