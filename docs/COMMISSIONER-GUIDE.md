@@ -60,9 +60,16 @@ Skipped automatically: owners who have already signed in (they have their own pa
 
 Security: the sheet holds passwords. It stays in `.tbbl` (outside the project, never on GitHub); delete it once everyone has changed their password. Passwords are never printed or logged (`temp-passwords.log` has emails and outcomes only). Use a different password for each team: a shared one would let any owner sign in as another. The forced change is done by the site; a technically skilled owner could get past the screen without changing it, but they would still only have their own login.
 
-## Inviting owners (invites that never expire)
+**What the owner gets:** subject "TBBL Draft: your login and temporary password", from the league Gmail account, with the site link, their sign-in email, the temporary password and their team(s). AOL, Yahoo and SBCglobal often file it under Spam the first time; tell owners to look there.
 
-Firebase's own password-setup links expire after about an hour, and Firebase does not let you change that. So use the invite instead:
+**Resending:**
+- Email lost or never arrived, owner has **not** signed in yet: run `tools\send-temp-passwords.cmd --send --resend` (it sets the password on the sheet again and re-sends only to owners still waiting). Change that owner's password on the sheet first if you like.
+- Owner **has** signed in but forgot their password: they use **Forgot password / first-time setup** on the sign-in page, or you use **Set password** on the Owners screen (the ticker applies it) and tell them privately.
+- Wrong email address: fix it with **Edit** on the Owners screen, then run the send again (the new address has not signed in, so it is emailed).
+
+## Inviting owners (alternative, not used for this draft)
+
+This was the earlier way to give owners access; the temporary-password email above replaces it. It is kept in case you need it. Firebase's own password-setup links expire after about an hour, and Firebase does not let you change that, so the invite works around it:
 
 1. Commissioner tab, section 1: **Send invite emails to all owners**, or **Send invite** on one row of the Owners table (1b). Changing an owner's email also offers to send one.
 2. The ticker on your PC sends each invite on its next run (about a minute), from the league Gmail account (the same `mail.json` as the group emails). It creates the owner's login first if there is none. The **Invite** column shows *Waiting for the ticker*, then *Sent* with the time, or *Not sent* with the reason.
@@ -80,7 +87,7 @@ Commissioner tab, section 1b (Owners): press **Edit** on a row, change the team 
 
 - Several teams for one owner: codes separated by a space (`RAV COL`), names in the same order separated by ` / `.
 - The same checks as the owners file: a valid email, at least one team, only teams in the draft order, and a team can belong to only one email (take it off the other owner first).
-- **Changing an email** moves the team(s) and the owner's draft list (with the Auto-draft switch) to the new address. The old address can no longer draft. You are then offered to create the new login and send its password-setup email. The old login is left in Firebase Authentication; delete it there if you like.
+- **Changing an email** moves the team(s) and the owner's draft list (with the Auto-draft switch) to the new address. The old address can no longer draft. To give the new address its login, put the new email and a temporary password on the sheet and run `tools\send-temp-passwords.cmd --send` (press Cancel if the screen offers to send an invite). The old login is left in Firebase Authentication; delete it there if you like.
 - Every save is written to the audit log (type `owner-edit`). An owner who is signed in while you change their teams or email should reload the page (or sign out and in).
 - Re-importing the owners file later replaces these edits with the file, so update your CSV too.
 
@@ -124,7 +131,7 @@ Rules:
 ## Before the draft
 
 1. **Import** in this order: draft order, players, owners (use Check first; see re-import below).
-2. **Create owner logins**: sends every owner an email to set their password. Use **Re-send** if someone lost it. Do this **before** you share the site address. If the site says an owner's email is already in use and you did not create it, delete that user under Firebase console > Authentication > Users and create it again. Then turn off self sign-up (see SETUP-DEPLOY, step 5).
+2. **Email every owner a temporary password** (see "Temporary passwords for every owner" below): fill in the sheet, check it, then `tools\send-temp-passwords.cmd --send`. This creates each login and emails the owner their sign-in email and temporary password; they choose their own on first sign-in. Do this **before** you share the site address, then turn off self sign-up (see SETUP-DEPLOY, step 5). If an owner lost the email or it never arrived, see "Resending" below.
 3. Set the **start time** (Eastern) and the **clock length** (default 60 minutes).
 4. **Rehearse** with the sample files in a separate (scratch) Firebase project before the real draft. The security rules have not been run against Firebase yet, so this rehearsal is the test. Use the checklist in SETUP-DEPLOY, step 6.
 

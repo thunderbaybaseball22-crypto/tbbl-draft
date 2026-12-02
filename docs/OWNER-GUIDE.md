@@ -2,7 +2,13 @@
 
 ## Signing in
 
-First time: open the link in your invite email from the commissioner. It opens the **first-time setup** screen with your email filled in. Press **Email me a link to set my password**, open that email (from noreply, check spam) and choose your password within about an hour. If that hour runs out, open the invite link again and press the button again; the invite link never expires. Then sign in. (No invite? On the sign-in page, type your email and press **Forgot password / first-time setup**.) You can change your password with the link at the top.
+**First time:** the commissioner emails you "TBBL Draft: your login and temporary password" from thunderbaybaseball22@gmail.com (check your spam folder if you do not see it). It has the site link, your sign-in email and a temporary password.
+
+1. Open the site and sign in with that email and the temporary password.
+2. The site asks you to **choose your new password**. Type it twice and press **Save my new password**. Use at least 8 characters with a mix of letters and numbers.
+3. The draft site opens. From now on, sign in with your new password; the temporary one no longer works.
+
+Keep the email private, and delete it once you have changed your password. If the temporary password does not work, ask the commissioner for a new one. Forgot your own password later? On the sign-in page, type your email and press **Forgot password / first-time setup**: you get an email with a link (it works for about an hour). You can change your password any time with **Change password** at the top.
 
 ## The clock
 

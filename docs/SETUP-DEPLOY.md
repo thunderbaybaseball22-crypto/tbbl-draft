@@ -29,7 +29,7 @@ firebase deploy --project YOUR_PROJECT_ID
 
 ## 4. Load the league data
 
-Sign in at your site as the commissioner and open the **Commissioner** tab. Follow the [Commissioner guide](COMMISSIONER-GUIDE.md): import draft order, players, owners, then press **Create owner logins**. Each owner gets an email with a link to set their own password (check spam). You can also try everything first using the files in `public/sample/`.
+Sign in at your site as the commissioner and open the **Commissioner** tab. Follow the [Commissioner guide](COMMISSIONER-GUIDE.md): import draft order, players, owners. Then email every owner a temporary password with `tools\send-temp-passwords.cmd` (commissioner guide, "Temporary passwords for every owner"); each owner chooses their own password the first time they sign in (check spam). You can also try everything first using the files in `public/sample/`.
 
 ## Free-plan limits (check Google's current Firebase pricing page)
 
@@ -85,7 +85,8 @@ Use a second Firebase project (for example `tbbl-draft-test`), the files in `pub
 
 ## Sign-in notes
 
-- Owners use "Forgot password / first-time setup" on the login page any time; this sends a link to their email.
+- Owners first sign in with the temporary password the commissioner emails them, and the site makes them choose their own.
+- Later, owners use "Forgot password / first-time setup" on the login page any time; this sends a link to their email (it works for about an hour).
 - Owners can change their password from the header. If the site says they must sign in again, sign out and in first.
 
 ## 7. Upgrade notes: group emails, Owners screen, set-password
