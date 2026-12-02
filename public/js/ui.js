@@ -84,9 +84,13 @@ function render() {
       if (pw.length < 8) throw new Error('Use at least 8 characters.');
       await S.changePassword(pw); say('Password changed.');
     });
-    shell.addEventListener('click', onClick);
-    shell.addEventListener('input', onInput);
-    shell.addEventListener('change', onInput);
+    // #shell itself is never replaced, only its content, so attach these once (twice would run every click twice).
+    if (!ui.shellHooks) {
+      ui.shellHooks = true;
+      shell.addEventListener('click', onClick);
+      shell.addEventListener('input', onInput);
+      shell.addEventListener('change', onInput);
+    }
     if (!ui.presenceHooks) {
       ui.presenceHooks = true;
       // back on the page: show up as online at once; page closing: drop off the list (best effort)
@@ -100,9 +104,12 @@ function render() {
   updateBanner();
   updateOnline();
   if (r.error) say('Connection problem: ' + r.error, true);
-  if (!r.ready) { $('#main').textContent = 'Loading…'; return; }
-  if (!r.config) { $('#main').innerHTML = '<p>The draft has not been set up yet. The commissioner needs to import the draft order and players (Commissioner tab).</p>'; if (r.isAdmin) { ui.tab = 'admin'; } else return; }
-  if (ui.built !== ui.tab) { $('#main').innerHTML = skeleton(ui.tab); ui.built = ui.tab; ui.adminBuilt = ui.tab === 'admin'; }
+  // #main.dataset.tab records which tab's layout is drawn in #main right now. Anything that replaces #main's
+  // content clears it, so the layout is always redrawn before fill() looks for its parts.
+  const main = $('#main');
+  if (!r.ready) { main.textContent = 'Loading…'; main.dataset.tab = ''; return; }
+  if (!r.config) { main.innerHTML = '<p>The draft has not been set up yet. The commissioner needs to import the draft order and players (Commissioner tab).</p>'; main.dataset.tab = ''; if (r.isAdmin) { ui.tab = 'admin'; } else return; }
+  if (ui.built !== ui.tab || main.dataset.tab !== ui.tab) { main.innerHTML = skeleton(ui.tab); main.dataset.tab = ui.tab; ui.built = ui.tab; ui.adminBuilt = ui.tab === 'admin'; }
   fill(ui.tab);
 }
 
