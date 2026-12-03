@@ -22,6 +22,8 @@ import { processPasswordRequests } from './pwrequests.mjs';
 import { makePasswordIo } from './pwrequests-io.mjs';
 import { processInvites } from './invites.mjs';
 import { makeInviteIo } from './invites-io.mjs';
+import { processClockMail } from './clockmail.mjs';
+import { makeClockMailIo } from './clockmail-io.mjs';
 
 let transport = null;
 const transportOnce = async (cfg) => (transport ||= await createTransport(cfg));
@@ -122,6 +124,21 @@ async function passwordStep() {
   }
 }
 
+// "You're on the clock" emails (own step: a mail problem is logged and retried next run, it never fails the clock).
+// Runs after the clock step, so a pick auto-drafted in the same run is not emailed. Mail settings are only loaded when ON.
+async function clockMailStep() {
+  try {
+    const sw = (await db.doc('config/clockEmail').get()).data();
+    if (!sw || sw.clockEmails !== true) return;
+    const cfg = loadMailConfig();
+    const cm = makeClockMailIo(db, { from: cfg.from, sendMail: async (msg) => (await transportOnce(cfg)).sendMail(msg) });
+    const r = await failFast(processClockMail(cm, { siteUrl: cfg.siteUrl, log: (m) => console.log(`[${stamp()}] clock mail ${m}`) }), 60000, 'The on-the-clock email step');
+    if (!['off', 'idle', 'done'].includes(r.status)) console.log(`[${stamp()}] clock mail: ${r.status}; emails sent=${r.sent}`);
+  } catch (e) {
+    console.error(`[${stamp()}] clock mail FAILED (will retry next run): ${String((e && e.message) || e).replace(/\s+/g, ' ').slice(0, 300)}`);
+  }
+}
+
 // Owner invites from the Owners screen (own step, like the password requests). Mail settings are only loaded
 // when an invite is waiting, so a PC without mail.json keeps working until invites are used.
 async function inviteStep() {
@@ -152,6 +169,7 @@ try {
   } catch (e) {
     console.error(`[${stamp()}] group mail FAILED (will retry next run): ${String((e && e.message) || e).replace(/\s+/g, ' ').slice(0, 300)}`);
   }
+  await clockMailStep();
   await passwordStep();
   await inviteStep();
   process.exit(0);

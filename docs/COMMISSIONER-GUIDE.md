@@ -77,6 +77,16 @@ This was the earlier way to give owners access; the temporary-password email abo
 
 Notes: the ticker must be running (Task Scheduler, see TICKER.md) and `mail.json` must exist; otherwise invites wait and the column keeps saying so. An invite that has not gone out within 7 days is marked *Not sent* rather than going out by surprise later; press **Invite again**. Sending again to an owner who already set a password does no harm: the email tells them to just sign in. The old buttons (Firebase setup links that expire) are still there under "Older way".
 
+## "You're on the clock" emails
+
+Commissioner tab, section 3b: **"You're on the clock" emails to owners**, default OFF. When ON, the ticker on your PC emails the owner of each pick once, when it goes on the clock: pick number, team, deadline (Eastern), a note if the countdown is paused for the night, and the site link. It comes from the league Gmail account (`mail.json`), within about a minute (the ticker runs every minute).
+
+- A pick that auto-draft fills straight away is not emailed. A pick that is undone and comes on the clock again is not emailed a second time.
+- Turning it ON while a pick is on the clock emails that owner too. Restart clears the record, so a restarted test draft emails again (the switch stays as it was).
+- Section 3b shows the last pick emailed and any send problem. A send error is retried on the next runs (5 tries).
+- Nothing is sent unless the ticker is running. A team with no owner email is skipped.
+- Volume: one email per pick, so 312 over the draft. Gmail's daily limit (around 500 for a personal account) is far above that, but keep it in mind together with the group pick emails.
+
 ## Online now (who has the site open)
 
 Every signed-in owner's page, while it is in front, writes `presence/{login id}` with its team codes and the time every 5 minutes; the **Online now** line under the banner shows teams seen in the last 12 minutes (team codes only, never emails). A login with no team, such as a commissioner-only login, is not listed. The rules only let a login write its own entry with exactly the teams it owns. Free-plan cost: about N x N / 5 reads a minute with N teams online (10 online all day is about 14,000 reads in 12 hours), so watch the Firestore usage page during busy days. Publish the rules for this feature (auto-deploy does it on push).

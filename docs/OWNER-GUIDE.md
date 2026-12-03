@@ -14,6 +14,8 @@ Keep the email private, and delete it once you have changed your password. If th
 
 Each pick has a time limit (the commissioner sets it; it starts at 1 hour). The clock only runs **11:00 AM to 11:00 PM Eastern**. Overnight it pauses and picks up at 11:00 AM. Your pick goes on the clock the moment the pick before it is made, at any hour, and by default you can make it right then even if the countdown is paused overnight (the commissioner can switch that off). The banner at the top shows who is on the clock and the countdown, and says **It is your pick!** when it is yours.
 
+**On-the-clock email:** if the commissioner has switched it on, you get an email "TBBL Draft: you're on the clock" when one of your picks comes up, with the deadline and the site link. It can arrive up to a few minutes after the pick comes up, so keep an eye on the site as well. If Auto-draft fills the pick straight away, no email is sent.
+
 ## Making a pick
 
 1. Open **Players**. Use **Stats** to switch between **Hitters** and **Pitchers** (each shows last season's stats). Search, filter by position, or sort by clicking a column heading; the first click on a stat sorts best first (most home runs, lowest ERA).

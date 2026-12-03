@@ -525,7 +525,7 @@ function adminSkeleton() {
       <p class="note"><strong>Pause</strong> stops the clock and Resume restarts it. They work at any time, including while the real-draft lock is on.</p>
       <p class="note">To pick on behalf of an owner: Players tab, choose the pick in "Drafting for", press Draft.</p>
       <div id="adm-lock"></div></section>
-    <section><h2>3b. Group pick emails</h2><div id="adm-mail"></div></section>
+    <section><h2>3b. Emails</h2><div id="adm-mail"></div><div id="adm-clockmail"></div></section>
     <section><h2>4. Trade a pick</h2><div id="adm-trade"></div></section>
     <section><h2>5. Undo / edit a made pick</h2><div id="adm-undo"></div></section>
     <section><h2>5b. Void or add a pick (during the draft)</h2><p class="note">Works while the draft is live or paused, also while the real-draft lock is ON. Before the draft starts, change the draft-order CSV and re-import it instead. Restart draft undoes all of this.</p><div id="adm-void"></div></section>
@@ -612,6 +612,10 @@ function fillAdmin(st) {
   keep('#adm-mail', `<p><label><input type="checkbox" id="groupmail" ${on ? 'checked' : ''}> <strong>Group pick emails: ${on ? 'ON' : 'OFF'}</strong></label></p>
     <p class="note">Default OFF. When ON, the ticker on the commissioner's PC emails the league group once for every 5 picks made (and once more when the draft completes). Picks made while this was OFF are never emailed: turning it ON starts counting from the picks made after that moment. Turn it OFF again to stop all emails (a batch already being sent may still go out). Nothing is sent unless the ticker is running.</p>
     <p class="note">${M && M.enabledAt === (E && E.enabledAt) ? `Emails sent so far this time: ${esc(M.batchNo || 0)} batch(es), ${esc((M.sent || []).length)} pick(s) covered.${M.lastSentAt ? ' Last email: ' + esc(ET(M.lastSentAt)) + '.' : ''}${M.pending ? ' A batch is ' + esc(M.pending.status === 'failed' ? 'waiting to be retried' : 'being sent') + '.' : ''}${M.lastError ? ' <strong>Last send problem: ' + esc(M.lastError) + '</strong>' : ''}` : (on ? 'The ticker has not started counting yet (it does so on its next run).' : 'Not enabled.')}</p>`);
+  const CC = r.clockCfg, CS = r.clockState, con = !!(CC && CC.clockEmails), cl = CS && CS.last;
+  keep('#adm-clockmail', `<p><label><input type="checkbox" id="clockmail" ${con ? 'checked' : ''}> <strong>"You're on the clock" emails to owners: ${con ? 'ON' : 'OFF'}</strong></label></p>
+    <p class="note">Default OFF. When ON, the ticker on your PC emails the owner of each pick once, when it goes on the clock, with the deadline and the site link (from the league Gmail account, within about a minute). A pick that auto-draft fills straight away is not emailed. If you turn this ON while a pick is on the clock, that owner is emailed too. Nothing is sent unless the ticker is running.</p>
+    <p class="note">${cl ? `Last: pick #${esc(cl.overall)} ${esc(cl.team)}, ${esc(ET(cl.at))}${cl.note ? ' (' + esc(cl.note) + ')' : ''}. ${esc((CS.sent || []).length)} pick(s) emailed so far.` : (con ? 'None sent yet.' : 'Not enabled.')}${CS && CS.lastError ? ' <strong>Last send problem: ' + esc(CS.lastError) + '</strong>' : ''}</p>`);
   // While a row is being edited the table is not redrawn (live updates would wipe what you are typing).
   if (!ui.editOwner) keep('#adm-owners', ownersHtml(r));
   if (!c) return;
@@ -680,6 +684,7 @@ function onInput(e) {
     run(() => S.setRealDraftLock(on));
   }
   else if (t.id === 'groupmail') { const on = t.checked; run(() => S.setGroupEmails(on)); }
+  else if (t.id === 'clockmail') { const on = t.checked; run(() => S.setClockEmails(on)); }
   else if (t.id === 'allowclosed') { const on = t.checked; run(() => S.commit((s, now, a) => D.setAllowPickWhenClockPaused(s, a, on, now))); }
   else if (t.dataset && t.dataset.wiverify !== undefined) { run(() => S.setWriteInVerified(t.dataset.wiverify, t.checked)); }
 }

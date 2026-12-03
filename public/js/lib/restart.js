@@ -59,6 +59,7 @@ export function planRestart(i) {
     { op: 'set', path: 'config/draft', data: cfgOut({ status: 'pending', startAt: c.startAt ?? null, clockMinutes: c.clockMinutes ?? 60, currentPick: null, deadline: null, remainingMs: null, allowPickWhenClockPaused: c.allowPickWhenClockPaused }) },
     { op: 'set', path: 'config/email', data: { groupEmails: false, enabledAt: (i.emailCfg && i.emailCfg.enabledAt) || null, by: i.by, at: i.now } },
     { op: 'delete', path: 'groupMail/state' },
+    { op: 'delete', path: 'clockMail/state' }, // "you're on the clock" emails go out again for the restarted draft
   ];
   const body = [];
   for (const k of Object.keys(i.picks).sort((a, b) => a - b)) {
