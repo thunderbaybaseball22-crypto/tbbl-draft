@@ -8,6 +8,7 @@ import { checkPassword, PASSWORD_RULES, REQUEST_EXPIRY_MINUTES } from './lib/pas
 import { RESTART_WORD, lockedReason } from './lib/restart.js';
 import { pickLabel, overallLabel } from './lib/pickno.js';
 import { checkOwnerEdit, ownerFormValues } from './lib/owners.js';
+import { normName } from './lib/writein.js';
 import { onlineTeams, onlineText, ONLINE_MS } from './lib/presence.js';
 import * as S from './store.js';
 
