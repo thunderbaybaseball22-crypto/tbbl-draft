@@ -49,7 +49,7 @@ export function composeEmail({ batchPicks, skipped = [], voided = [], upcoming =
   const lines = [final ? 'TBBL Draft update: the draft is complete.' : 'TBBL Draft update', '', picks.length === 1 ? 'Pick made:' : 'Picks made:'];
   for (const p of picks) {
     const via = p.ownerTeam !== p.origTeam ? ` (via ${p.origTeam})` : '';
-    const wi = p.writeIn ? (p.writeIn.status === 'pending' ? ' (write-in, pending verification)' : ' (write-in)') : '';
+    const wi = p.writeIn ? (p.writeIn.status === 'pending' ? ' (off disk player, pending verification)' : ' (off disk player)') : '';
     lines.push(`  ${pickNo(p)}  ${p.ownerTeam}${via}  ${nameOf(p, names)}${wi}${p.wasSkipped ? ' (late pick)' : ''}`);
   }
   if (skipped.length) lines.push('', 'Skipped: ' + [...skipped].sort((a, b) => a.overall - b.overall).map((p) => `${p.ownerTeam} (pick ${pickNo(p)})`).join(', '));

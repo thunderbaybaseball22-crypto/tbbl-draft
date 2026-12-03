@@ -122,7 +122,7 @@ test('skipped picks are listed but not counted; late picks count and are marked'
 test('write-in picks are labelled pending verification', () => {
   const p = { overall: 1, round: 1, slot: 1, origTeam: 'A', ownerTeam: 'B', status: 'made', playerId: 'WI-1', madeAt: 1, writeIn: { name: 'Kid Hopeful', status: 'pending' } };
   const m = composeEmail({ batchPicks: [p], upcoming: [], config: {}, names: {}, siteUrl: '' });
-  assert.match(m.text, /1\.1  B \(via A\)  Kid Hopeful \(write-in, pending verification\)/);
+  assert.match(m.text, /1\.1  B \(via A\)  Kid Hopeful \(off disk player, pending verification\)/);
 });
 
 test('repeated runs never send the same batch twice', async () => {
