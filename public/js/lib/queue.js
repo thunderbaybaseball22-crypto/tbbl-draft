@@ -56,6 +56,17 @@ export function visibleQueue(queue, playersById, state = null) {
   });
 }
 
+/**
+ * For the commissioner's Owners screen: is Auto-draft on, how many entries the list has, and how many of them
+ * auto-draft could still use (players not yet drafted or removed, write-ins not already taken).
+ * q = { items, autoDraft } or undefined when the owner never saved a list.
+ */
+export function queueSummary(q, playersById, state = null) {
+  if (!q) return { saved: false, autoDraft: false, total: 0, usable: 0 };
+  const items = q.items || [];
+  return { saved: true, autoDraft: !!q.autoDraft, total: items.length, usable: visibleQueue(items, playersById, state).length };
+}
+
 /** First usable entry (what auto-draft would take now), or null when the list is exhausted. */
 export function topOfQueue(queue, playersById, state = null) {
   return visibleQueue(queue, playersById, state)[0] ?? null;

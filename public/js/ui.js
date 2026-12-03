@@ -1,7 +1,7 @@
 // UI for the live draft. Plain DOM + template strings; every dynamic value goes through esc().
 import * as D from './lib/draft.js';
 import { remainingOpenMs, isOpen, etParts, etToUtc } from './lib/clock.js';
-import { addToQueue, removeFromQueue, moveInQueue, visibleQueue, topOfQueue, itemKey, checkQueueWriteIn, queueOwnerWarning } from './lib/queue.js';
+import { addToQueue, removeFromQueue, moveInQueue, visibleQueue, topOfQueue, itemKey, checkQueueWriteIn, queueOwnerWarning, queueSummary } from './lib/queue.js';
 import * as T from './lib/tick.js';
 import { exportSchedule, exportResults, exportNewPlayers, BAT_STATS, PIT_STATS } from './lib/csv.js';
 import { checkPassword, PASSWORD_RULES, REQUEST_EXPIRY_MINUTES } from './lib/password-check.js';
@@ -554,6 +554,19 @@ function inviteText(v) {
 }
 /** Owners table (commissioner). The row in ui.editOwner is shown as an edit form. */
 function ownersHtml(r) {
+  // Auto-draft switch and draft-list size per owner (the commissioner can read every list; owners only their own).
+  const st = S.getState();
+  const sums = Object.fromEntries(r.owners.map((o) => [o.email, queueSummary(r.queues[o.email], st.players, st)]));
+  const listText = (em) => {
+    const q = sums[em];
+    if (!q.saved) return '<span class="note">No list yet</span>';
+    const on = q.autoDraft ? '<strong class="adon">Auto-draft ON</strong>' : 'Auto-draft off';
+    const n = `${q.usable} player${q.usable === 1 ? '' : 's'} on list${q.total > q.usable ? ` <small>(${q.total - q.usable} already gone)</small>` : ''}`;
+    const warn = q.autoDraft && !q.usable ? '<br><strong class="adwarn">List empty: auto-draft cannot pick</strong>' : '';
+    return `${on}<br>${n}${warn}`;
+  };
+  const all = Object.values(sums), onCount = all.filter((q) => q.autoDraft).length, emptyOn = all.filter((q) => q.autoDraft && !q.usable).length;
+  const summary = `<p class="note"><strong>Auto-draft:</strong> ON for ${onCount} of ${all.length} owner(s)${emptyOn ? `, <strong class="adwarn">${emptyOn} of them with nothing usable left on their list</strong>` : ''}. "Already gone" counts list entries that were drafted, removed, or written in by someone else; auto-draft skips them.</p>`;
   const loginAt = (em) => r.logins[em];
   const usedSite = (em) => r.queues[em] !== undefined || r.audit.some((a) => a.by === em);
   const editRow = (o) => {
@@ -562,17 +575,18 @@ function ownersHtml(r) {
     <td><input id="oe-names" size="22" value="${esc(v.teamNames)}" aria-label="Team name (several: separate with /)"></td>
     <td><input id="oe-manager" size="16" maxlength="100" value="${esc(v.manager)}" aria-label="Manager name"></td>
     <td><input id="oe-email" type="email" size="26" maxlength="254" value="${esc(v.email)}" aria-label="Owner email"></td>
-    <td colspan="4"><button data-act="ownsave">Save</button> <button data-act="owncancel">Cancel</button>
+    <td colspan="5"><button data-act="ownsave">Save</button> <button data-act="owncancel">Cancel</button>
     <p id="oe-msg" class="note" role="alert"></p>
     <p class="note">Several teams: codes separated by a space, names in the same order separated by " / ". Changing the email moves the team and the owner's draft list to the new address; the old address can no longer draft.</p></td></tr>`;
   };
   const row = (o) => (ui.editOwner === o.email ? editRow(o) : `<tr><td>${esc((o.teams || []).join(' '))}</td><td>${esc(Object.values(o.teamNames || {}).join(' / '))}</td><td>${esc(o.manager || '')}</td><td>${esc(o.email)}</td>
     <td>${loginAt(o.email) ? 'Last signed in ' + esc(ET(loginAt(o.email))) : usedSite(o.email) ? 'Has used the site (saved a list or made a pick)' : 'No sign-in recorded'}${r.tempPw.includes(o.email) ? '<br><strong>Temporary password emailed, not changed yet</strong>' : ''}</td>
+    <td>${listText(o.email)}</td>
     <td>${inviteText(r.invites[o.email])}</td>
     <td><button data-act="ownedit" data-email="${esc(o.email)}"${ui.editOwner ? ' disabled' : ''}>Edit</button> <button data-act="inviteone" data-email="${esc(o.email)}"${inviteBusy(r.invites[o.email]) ? ' disabled' : ''}>${r.invites[o.email] ? 'Invite again' : 'Send invite'}</button> <button data-act="resetone" data-email="${esc(o.email)}">Send set-password email</button> <button data-act="pwopen" data-email="${esc(o.email)}"${pwState(r.pwStatus[o.email]) === 'pending' ? ' disabled' : ''}>Set password</button></td>
     <td>${pwText(r.pwStatus[o.email], o.email)}</td></tr>`);
-  return `<table><thead><tr><th scope="col">Team</th><th scope="col">Team name</th><th scope="col">Manager</th><th scope="col">Email</th><th scope="col">Sign-in status</th><th scope="col">Invite</th><th scope="col">Action</th><th scope="col">Password request</th></tr></thead><tbody>
-    ${[...r.owners].sort((a, b) => (a.teams[0] || '').localeCompare(b.teams[0] || '')).map(row).join('') || '<tr><td colspan="8">No owners imported yet.</td></tr>'}</tbody></table>
+  return `${summary}<table><thead><tr><th scope="col">Team</th><th scope="col">Team name</th><th scope="col">Manager</th><th scope="col">Email</th><th scope="col">Sign-in status</th><th scope="col">Auto-draft / list</th><th scope="col">Invite</th><th scope="col">Action</th><th scope="col">Password request</th></tr></thead><tbody>
+    ${[...r.owners].sort((a, b) => (a.teams[0] || '').localeCompare(b.teams[0] || '')).map(row).join('') || '<tr><td colspan="9">No owners imported yet.</td></tr>'}</tbody></table>
     <p class="note">What this screen can and cannot know: the browser cannot list Firebase logins on the free plan, so it cannot tell whether an account exists or whether a password has been set. "Last signed in" is recorded when an owner signs in with this version of the site; "No sign-in recorded" means none seen since then, not that the owner never signed in.</p>`;
 }
 const draftTeams = (st) => [...new Set(Object.values(st.picks).flatMap((p) => [p.origTeam, p.ownerTeam]))].filter(Boolean);

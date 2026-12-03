@@ -78,3 +78,5 @@ th.num, td.num { text-align:right; white-space:nowrap; }
 /* Owners screen: row being edited */
 tr.editing td { background:#fffbe6; }
 tr.editing input { max-width:100%; }
+/* Owners screen: auto-draft column */
+.adon { color:#15803d; } .adwarn { color:#b42318; }
