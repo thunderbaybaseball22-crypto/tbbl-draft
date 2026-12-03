@@ -306,7 +306,7 @@ function fillMonitor() {
   if (body.dataset.h !== html) { body.dataset.h = html; body.innerHTML = html; }
 }
 
-const wiTag = (p) => (p.writeIn ? ` <small class="wi">[off disk player${p.writeIn.status === 'pending' ? ', pending verification' : ''}]</small>` : '');
+const wiTag = (p) => (p.writeIn ? ` <small class="wi">[AAA${p.writeIn.status === 'pending' ? ', pending verification' : ''}]</small>` : '');
 
 // What one pick shows inside a board cell. Used for the base pick and for added (lettered) picks.
 function pickParts(st, p) {
@@ -316,7 +316,7 @@ function pickParts(st, p) {
   const cls = [p.status, cur ? 'current' : '', traded && p.status !== 'void' ? 'traded' : '', S.raw().teams.includes(p.ownerTeam) ? 'mine' : ''].join(' ');
   const via = traded ? ` <small>via ${esc(p.origTeam)}</small>` : '';
   const what = pl ? esc(pl.name) + wiTag(p) : p.status === 'void' ? '<strong class="voidtag">VOID</strong>' : p.status === 'skipped' ? '<em>skipped</em>' : cur ? '<em>on the clock</em>' : '—';
-  const plain = pl ? pl.name + (p.writeIn ? (p.writeIn.status === 'pending' ? ' [off disk player, pending verification]' : ' [off disk player]') : '') : p.status === 'void' ? 'VOID (cannot be drafted)' : p.status === 'skipped' ? 'skipped' : cur ? 'on the clock' : 'not picked yet';
+  const plain = pl ? pl.name + (p.writeIn ? (p.writeIn.status === 'pending' ? ' [AAA, pending verification]' : ' [AAA]') : '') : p.status === 'void' ? 'VOID (cannot be drafted)' : p.status === 'skipped' ? 'skipped' : cur ? 'on the clock' : 'not picked yet';
   const tip = `${pickLabel(p)} (#${overallLabel(p)}) ${p.ownerTeam}${traded ? ' via ' + p.origTeam : ''}${p.added ? ' (added pick)' : ''}: ${plain}`;
   return { cls, via, what, tip };
 }
@@ -341,7 +341,7 @@ function boardHtml(st) {
   const head = `<tr><th scope="col" class="slot">Pick</th>${rounds.map((r) => `<th scope="col">Rd ${esc(r)}</th>`).join('')}</tr>`;
   const grid = slots.map((s) => `<tr><th scope="row" class="slot"><span class="slotno">${esc(s)}</span> ${esc(slotTeam(s))}</th>${rounds.map((r) => { const p = byKey.get(`${r}-${s}`); return p ? pickCell(st, p, addedBy.get(`${r}-${s}`) || []) : '<td></td>'; }).join('')}</tr>`).join('');
   const recent = picks.filter((p) => p.status === 'made').sort((a, b) => b.madeAt - a.madeAt).slice(0, 10);
-  const legend = '<ul class="legend" aria-label="Board legend"><li><span class="sw t"></span>Traded (shows "via" the original team)</li><li><span class="sw c"></span>On the clock</li><li><span class="sw v"></span>VOID</li><li><span class="sw s"></span>Skipped</li><li><span class="sw w"></span>Off disk player (marked [off disk player])</li></ul>';
+  const legend = '<ul class="legend" aria-label="Board legend"><li><span class="sw t"></span>Traded (shows "via" the original team)</li><li><span class="sw c"></span>On the clock</li><li><span class="sw v"></span>VOID</li><li><span class="sw s"></span>Skipped</li><li><span class="sw w"></span>AAA (marked [AAA])</li></ul>';
   return `<h2 class="boardtitle">Draft board</h2>${legend}<div class="boardwrap"><table class="grid"><caption class="sr">Draft board: pick slots down, rounds across</caption><thead>${head}</thead><tbody>${grid}</tbody></table></div>
     <h2>Recent picks</h2><ol class="recent">${recent.map((p) => `<li>#${esc(overallLabel(p))} ${esc(p.ownerTeam)}: ${esc(st.players[p.playerId]?.name)}${wiTag(p)}</li>`).join('') || '<li>None yet</li>'}</ol>`;
 }
@@ -419,7 +419,7 @@ function fillPlayers(st) {
 }
 
 // ----- my picks / queue
-const itemName = (st, it) => (typeof it === 'string' ? (st.players[it] ? st.players[it].name : it) : `${it.writeIn.name} (off disk player)`);
+const itemName = (st, it) => (typeof it === 'string' ? (st.players[it] ? st.players[it].name : it) : `${it.writeIn.name} (AAA)`);
 function mineHtml(st) {
   const r = S.raw();
   const mine = sortedPicks(st).filter((p) => p.status !== 'made' && p.status !== 'void' && r.teams.includes(p.ownerTeam));
@@ -471,7 +471,7 @@ function rostersHtml(st) {
   const upcoming = D.picksOwnedBy(st, t);
   return `<label>Team <select id="rteam">${teams.map((x) => `<option${x === t ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
     <h2>${esc(t)} roster (${keepers.length + drafted.length})</h2>
-    <h3>Drafted</h3><ul>${drafted.map((p) => `<li>#${esc(overallLabel(p))} ${esc(p.name)} <small>${esc(p.pos)}</small>${p.writeIn ? ' <small class="wi">[off disk player]</small>' : ''}</li>`).join('') || '<li>None yet</li>'}</ul>
+    <h3>Drafted</h3><ul>${drafted.map((p) => `<li>#${esc(overallLabel(p))} ${esc(p.name)} <small>${esc(p.pos)}</small>${p.writeIn ? ' <small class="wi">[AAA]</small>' : ''}</li>`).join('') || '<li>None yet</li>'}</ul>
     <h3>Kept / previously owned</h3><ul>${keepers.map((p) => `<li>${esc(p.name)} <small>${esc(p.pos)}</small></li>`).join('') || '<li>None</li>'}</ul>
     <h3>Picks still to make</h3><ul>${upcoming.map((p) => `<li>${esc(label(p))}${p.status === 'skipped' ? ' (skipped)' : ''}</li>`).join('') || '<li>None</li>'}</ul>`;
 }
