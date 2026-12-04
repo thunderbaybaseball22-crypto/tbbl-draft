@@ -22,5 +22,7 @@ export function makePasswordIo(db, auth) {
       return { uid: user.uid };
     },
     revoke(uid) { return auth.revokeRefreshTokens(uid); },
+    // same mark as tools/send-temp-passwords: the site makes the owner choose a new password at first sign-in
+    async markMustChange(email) { await db.doc(`mustChange/${email}`).set({ at: Date.now(), by: 'set-password' }); },
   };
 }

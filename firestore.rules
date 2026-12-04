@@ -90,7 +90,7 @@ service cloud.firestore {
     // pwRequests/{email}: "set this owner's password" requests from the commissioner's Owners screen. They hold
     // a typed temporary password, so ONLY the commissioner can create, read or delete them (no owner ever can).
     // No client update: a request is create-once; the ticker (admin SDK, bypasses rules) applies it and then
-    // deletes it at once. A request older than 15 minutes is never applied (tools/pwrequests.mjs).
+    // deletes it at once. A request has no time limit: it waits until the ticker applies it or the commissioner deletes it.
     match /pwRequests/{key} {
       allow read, delete: if isAdmin();
       allow update: if false;

@@ -96,4 +96,4 @@ Use a second Firebase project (for example `tbbl-draft-test`), the files in `pub
 - Re-import the owners file to store team names and managers (the Owners screen shows them).
 - `tools\set-password.cmd owner@example.com` sets a temporary password for one owner (commissioner PC only; needs the service-account key).
 - Security: the service-account key and the Gmail app password stay in `%USERPROFILE%\.tbbl\`, outside the repo and never under `public/`.
-- **Owners screen Set password button**: publish the rules again (irebase deploy --only firestore:rules, adds pwRequests and pwStatus) and deploy hosting. The request is applied by the ticker, so the ticker must be running (see TICKER.md). Requests expire after 15 minutes.
+- **Owners screen Set password button**: publish the rules again (irebase deploy --only firestore:rules, adds pwRequests and pwStatus) and deploy hosting. The request is applied by the ticker, so the ticker must be running (see TICKER.md). Requests have no time limit: they wait until the ticker applies them or you cancel them.

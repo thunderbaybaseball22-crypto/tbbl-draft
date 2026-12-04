@@ -4,7 +4,7 @@ import { remainingOpenMs, isOpen, etParts, etToUtc } from './lib/clock.js';
 import { addToQueue, removeFromQueue, moveInQueue, visibleQueue, topOfQueue, itemKey, checkQueueWriteIn, queueOwnerWarning, queueSummary } from './lib/queue.js';
 import * as T from './lib/tick.js';
 import { exportSchedule, exportResults, exportNewPlayers, BAT_STATS, PIT_STATS } from './lib/csv.js';
-import { checkPassword, PASSWORD_RULES, REQUEST_EXPIRY_MINUTES } from './lib/password-check.js';
+import { checkPassword, PASSWORD_RULES } from './lib/password-check.js';
 import { RESTART_WORD, lockedReason } from './lib/restart.js';
 import { pickLabel, overallLabel } from './lib/pickno.js';
 import { checkOwnerEdit, ownerFormValues } from './lib/owners.js';
@@ -502,7 +502,7 @@ function adminSkeleton() {
       <details><summary>Older way: Firebase setup links (they expire after about 1 hour)</summary>
       <p><button data-act="mkaccounts">Create owner logins and email each a password-setup link</button>
       <button data-act="resetall">Re-send password-setup emails to all owners</button></p></details><pre id="imp-out"></pre></section>
-    <section><h2>1b. Owners</h2><p class="note">Every team with its owner. Passwords are never stored or shown here. "Send set-password email" sends the owner Firebase's password-setup/reset email (works only if a login exists; use "Create owner logins" above first). If an owner cannot use that email, use "Set password": you type a temporary password, and the ticker on your PC sets it (the request only goes through while the ticker is running, and is dropped after ${REQUEST_EXPIRY_MINUTES} minutes). Then give the password to the owner privately and ask them to press "Change password" after signing in.</p><p id="own-msg" class="note" role="status"></p>
+    <section><h2>1b. Owners</h2><p class="note">Every team with its owner. Passwords are never stored or shown here. "Send set-password email" sends the owner Firebase's password-setup/reset email (works only if a login exists; use "Create owner logins" above first). If an owner cannot use that email, use "Set password": you type a temporary password, and the ticker on your PC sets it (the request only goes through while the ticker is running; it waits as long as needed, with no time limit, until the ticker applies it or you cancel it). Then give the password to the owner privately. The first time they sign in with it, the site makes them choose their own.</p><p id="own-msg" class="note" role="status"></p>
       <div id="pw-panel" class="pwpanel" hidden>
         <h3>Set password for <span id="pw-who"></span></h3>
         <p class="note">Rules (same as the set-password command):</p>
@@ -542,8 +542,7 @@ function pwText(s, email) {
   const when = ET(s.at);
   if (s.state === 'done') return `Password set ${esc(when)}${s.note ? ' (' + esc(s.note) + ')' : ''}. Give it to the owner privately; ask them to press "Change password" after signing in.`;
   if (s.state === 'failed') return `<strong>Not set:</strong> ${esc(s.reason || 'failed')} (${esc(when)})`;
-  const old = S.serverNow() - (s.requestedAt || 0) > REQUEST_EXPIRY_MINUTES * 60000;
-  return `Pending since ${esc(ET(s.requestedAt))}: waiting for the ticker to run on your PC${s.note ? ' (' + esc(s.note) + ')' : ''}.${old ? ` Older than ${REQUEST_EXPIRY_MINUTES} minutes: it will be dropped, not applied. Cancel it to remove the stored password now.` : ''} <button data-act="pwcancel" data-email="${esc(email)}">Cancel request</button>`;
+  return `Pending since ${esc(ET(s.requestedAt))}: waiting for the ticker to run on your PC${s.note ? ' (' + esc(s.note) + ')' : ''}. It stays until the ticker applies it. <button data-act="pwcancel" data-email="${esc(email)}">Cancel request</button>`;
 }
 // Invite status (invites/{email}, written by the ticker).
 const inviteBusy = (v) => !!v && (v.state === 'pending' || v.state === 'sending');
@@ -898,7 +897,7 @@ function adminAction(act, st, r, d = {}) {
       const p = $('#pw-panel'), email = p.dataset.email, pw = $('#pw-new').value;
       const chk = checkPassword(pw, email);
       if (!email || !chk.ok) return say(chk.error || 'Choose an owner first.', true);
-      if (!confirm(`Ask the ticker to set a new password for ${email}? It only happens while the ticker is running on your PC, and the request is dropped after ${REQUEST_EXPIRY_MINUTES} minutes.`)) return;
+      if (!confirm(`Ask the ticker to set a new password for ${email}? It only happens while the ticker is running on your PC; the request waits until then (no time limit). The owner must choose their own password the first time they sign in with it.`)) return;
       try { await S.requestPassword(email, pw); } finally { pwReset(); } // the password is cleared from the screen either way
       $('#own-msg').textContent = `Request sent for ${email}. Watch the "Password request" column: it shows "Password set" once the ticker has applied it.`;
     },

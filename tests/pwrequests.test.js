@@ -34,6 +34,7 @@ function world(requests = {}) {
       return { uid: w.users[email] };
     },
     async revoke(uid) { w.calls.push({ op: 'revoke', uid }); if (w.failRevoke) throw Object.assign(new Error('x ' + PW), { code: w.failRevoke }); },
+    async markMustChange(email) { w.calls.push({ op: 'mustChange', email }); },
   };
   w.run = () => processPasswordRequests(w.io, { now: () => w.now, log: (m) => w.logs.push(m) });
   return w;
@@ -51,9 +52,9 @@ test('request validation: good request passes; bad shapes, weak and future-dated
   assert.match(rejectReason(E, req({ password: 'short' }), T0), /^weak password: Too short/);
   assert.match(rejectReason(E, req({ password: 'password123' }), T0), /weak password/);
   assert.match(rejectReason(E, req({ password: 'x'.repeat(129) }), T0), /weak password/);
-  assert.equal(rejectReason(E, req({ requestedAt: T0 - EXPIRY_MS }), T0), null);
-  assert.equal(rejectReason(E, req({ requestedAt: T0 - EXPIRY_MS - 1 }), T0), 'expired');
-  assert.equal(EXPIRY_MS, 15 * 60 * 1000);
+  // no time limit: a request a week old is still valid
+  assert.equal(EXPIRY_MS, Infinity);
+  assert.equal(rejectReason(E, req({ requestedAt: T0 - 7 * 24 * 3600 * 1000 }), T0), null);
 });
 
 test('apply then delete: password set, old sessions revoked, request gone, status done', async () => {
@@ -62,6 +63,7 @@ test('apply then delete: password set, old sessions revoked, request gone, statu
   assert.equal(r.done, 1);
   assert.deepEqual(sets(w), [{ op: 'set', email: E, password: PW }]);
   assert.ok(w.calls.some((c) => c.op === 'revoke' && c.uid === 'uid-1'));
+  assert.ok(w.calls.some((c) => c.op === 'mustChange' && c.email === E), 'the owner must choose a new password at first sign-in');
   assert.deepEqual(w.reqs, {});
   assert.equal(w.statuses[E].state, 'done');
   assert.equal(w.statuses[E].requestedAt, T0 - 1000);
@@ -72,7 +74,7 @@ test('the password never appears in a status record, a log line, or the audit lo
   const cases = [
     { [E]: req() },                                   // success
     { [E]: req({ password: 'password123' }) },        // weak
-    { [E]: req({ requestedAt: T0 - EXPIRY_MS - 5 }) },// expired
+    { [E]: req({ requestedAt: T0 - 7 * 24 * 3600 * 1000 }) },      // a week old (still applied)
     { 'nobody@example.com': req() },                  // no login
   ];
   for (const c of cases) {
@@ -93,16 +95,13 @@ test('the password never appears in a status record, a log line, or the audit lo
   assert.ok(!JSON.stringify({ s: w2.statuses, l: w2.logs, r: w2.reqs }).includes('boom'));
 });
 
-test('expiry: an old request is not applied, is deleted and reported as expired', async () => {
-  const w = world({ [E]: req({ requestedAt: T0 - EXPIRY_MS - 1000 }) });
+test('no time limit: a request that waited a week (PC off, Firebase down) is still applied', async () => {
+  const w = world({ [E]: req({ requestedAt: T0 - 7 * 24 * 3600 * 1000 }) });
   const r = await w.run();
-  assert.equal(r.expired, 1);
-  assert.equal(sets(w).length, 0);
-  assert.deepEqual(w.reqs, {});
-  assert.deepEqual([w.statuses[E].state, w.statuses[E].reason], ['failed', 'expired']);
-  // just inside the limit is still applied
-  const ok = world({ [E]: req({ requestedAt: T0 - EXPIRY_MS + 1000 }) });
-  assert.equal((await ok.run()).done, 1);
+  assert.equal(r.done, 1);
+  assert.equal(r.expired, 0);
+  assert.deepEqual(sets(w), [{ op: 'set', email: E, password: PW }]);
+  assert.equal(w.statuses[E].state, 'done');
 });
 
 test('repeated runs: the second run finds nothing and never applies again', async () => {
@@ -143,7 +142,7 @@ test('a request leased by another live runner is left alone; after the lease run
   assert.equal(sets(w).length, 1);
 });
 
-test('failures are reported with a clear reason and the request is deleted', async () => {
+test('failures are reported with a clear reason and the request is deleted (and nobody is asked to change a password that was not set)', async () => {
   const none = world({ 'nobody@example.com': req() });
   assert.equal((await none.run()).failed, 1);
   assert.equal(none.statuses['nobody@example.com'].reason, 'login does not exist');
@@ -159,9 +158,10 @@ test('failures are reported with a clear reason and the request is deleted', asy
   await fb.run();
   assert.match(fb.statuses[E].reason, /weak password/);
   assert.deepEqual(fb.reqs, {});
+  for (const x of [none, weak, fb]) assert.equal(x.calls.filter((c) => c.op === 'mustChange').length, 0);
 });
 
-test('a temporary error keeps the request for the next run (until it expires); then it succeeds', async () => {
+test('a temporary error keeps the request for the next run, however long it lasts; then it succeeds', async () => {
   const w = world({ [E]: req() }); w.failSet = 'auth/network-request-failed';
   const r1 = await w.run();
   assert.equal(r1.retry, 1);
@@ -170,11 +170,13 @@ test('a temporary error keeps the request for the next run (until it expires); t
   w.failSet = null; w.now += 60000;
   assert.equal((await w.run()).done, 1);
   assert.deepEqual(w.reqs, {});
-  // and if the problem lasts past the expiry, it is dropped and reported
-  const w2 = world({ [E]: req() }); w2.failSet = 'auth/network-request-failed';
-  await w2.run(); w2.now += EXPIRY_MS + 1;
-  assert.equal((await w2.run()).expired, 1);
-  assert.equal(w2.statuses[E].reason, 'expired');
+  // a problem lasting for days (for example the Firebase quota) does not drop the request
+  const w2 = world({ [E]: req() }); w2.failSet = 'resource-exhausted';
+  await w2.run(); w2.now += 7 * 24 * 3600 * 1000;
+  assert.equal((await w2.run()).retry, 1);
+  assert.ok(w2.reqs[E], 'still waiting');
+  w2.failSet = null;
+  assert.equal((await w2.run()).done, 1);
 });
 
 test('if signing out old sessions fails, the password is still reported as set, with a note', async () => {

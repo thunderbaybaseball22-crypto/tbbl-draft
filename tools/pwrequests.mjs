@@ -16,8 +16,8 @@
 import { randomUUID } from 'node:crypto';
 import { checkEmail, checkPassword, MAX_LENGTH, REQUEST_EXPIRY_MINUTES } from '../public/js/lib/password-check.js';
 
-/** A request older than this is never applied: it is deleted and reported as expired. */
-export const EXPIRY_MS = REQUEST_EXPIRY_MINUTES * 60 * 1000;
+/** A request older than this is never applied (deleted, reported as expired). Infinity = no limit (the current setting). */
+export const EXPIRY_MS = REQUEST_EXPIRY_MINUTES ? REQUEST_EXPIRY_MINUTES * 60 * 1000 : Infinity;
 /** How long one runner owns a request. Longer than the ticker's own 60 s limit, so a live run is never overlapped. */
 export const LEASE_MS = 2 * 60 * 1000;
 /** Allowed clock difference between the commissioner's browser and this PC (the security rules use the same figure). */
@@ -90,7 +90,9 @@ export async function processPasswordRequests(io, { now = Date.now, token = () =
       const marked = await io.txRequest(id, (req) => (req && req.lease && req.lease.token === me
         ? { write: { ...req, applied: true }, result: true } : { result: false }));
       let note;
-      if (marked) { try { await io.revoke(uid); } catch (e) { note = 'password set, but old sessions could not be signed out (' + codeOf(e) + ')'; } }
+      // the owner must choose their own password the first time they sign in with this one (mustChange/{email})
+      if (marked && io.markMustChange) { try { await io.markMustChange(id); } catch (e) { note = 'password set, but the owner will not be asked to change it (' + codeOf(e) + ')'; } }
+      if (marked) { try { await io.revoke(uid); } catch (e) { note = (note ? note + '; ' : '') + 'password set, but old sessions could not be signed out (' + codeOf(e) + ')'; } }
 
       // 4. Delete the request and report, atomically.
       const fin = await finish(io, id, me, now, (req) => ({ del: !!req, status: status('done', claim.requestedAt, now(), note ? { note } : {}) }));

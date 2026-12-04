@@ -3,8 +3,9 @@
 // Firebase itself only requires 6 characters; the site's own "Change password" button asks for 8, so we do too.
 export const MIN_LENGTH = 8;
 export const MAX_LENGTH = 128;
-/** A set-password request older than this is never applied by the ticker (see tools/pwrequests.mjs). */
-export const REQUEST_EXPIRY_MINUTES = 15;
+/** Set-password requests (Owners screen) have no time limit: they wait until the ticker applies them or the
+ * commissioner cancels them. null = no limit (a number of minutes would bring a limit back; see tools/pwrequests.mjs). */
+export const REQUEST_EXPIRY_MINUTES = null;
 const COMMON = ['password', 'password1', 'password123', '12345678', '123456789', '1234567890', 'qwertyui', 'qwerty123', 'iloveyou', 'baseball', 'baseball1', 'tbbl2027', 'tbbldraft', 'letmein1', 'welcome1', 'abcd1234', '11111111', '00000000'];
 
 /** The rules in plain words, shown on the Owners screen before the commissioner submits. */
