@@ -45,9 +45,9 @@ Pick a PC that stays on, awake and online through the draft (set Sleep to Never 
 1. Do the one-time setup above on that PC (key in `C:\Users\<you>\.tbbl\`, `npm install` in `tools`).
 2. Open PowerShell and run (change the folder if the project is elsewhere):
    ```
-   schtasks /Create /TN "TBBL Draft Ticker" /SC MINUTE /MO 1 /TR "C:\MLB\TBBLDraft\tools\run-ticker.cmd"
+   schtasks /Create /TN "TBBL Draft Ticker" /SC MINUTE /MO 1 /TR "C:\Windows\System32\conhost.exe --headless cmd.exe /c \"C:\MLB\TBBLDraft\tools\run-ticker.cmd\""
    ```
-   This runs it every minute, all day, as you, while you are logged in. (Task Scheduler app alternative: Create Basic Task > Daily > Start a program `C:\MLB\TBBLDraft\tools\run-ticker.cmd`, then open its Properties > Triggers > Edit > tick "Repeat task every 1 minute" for "Indefinitely".)
+   This runs it every minute, all day, as you, while you are logged in. `conhost.exe --headless` runs it without a window (a plain `run-ticker.cmd` would pop up a console window every minute and take the focus from whatever you are doing). Set Windows sleep to Never while plugged in, or the ticker stops when the PC sleeps. (Task Scheduler app alternative: Create Basic Task > Daily > Start a program `C:\MLB\TBBLDraft\tools\run-ticker.cmd`, then open its Properties > Triggers > Edit > tick "Repeat task every 1 minute" for "Indefinitely".)
 3. Check it: `schtasks /Run /TN "TBBL Draft Ticker"`, then read the last lines of `C:\Users\<you>\.tbbl\ticker.log`.
 4. To stop it after the draft: `schtasks /Delete /TN "TBBL Draft Ticker" /F`.
 
