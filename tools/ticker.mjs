@@ -7,7 +7,7 @@
 //
 // Key location (first found): env TBBL_SERVICE_ACCOUNT_JSON (the JSON text, e.g. a GitHub secret),
 // env TBBL_SERVICE_ACCOUNT_FILE, "--key <path>", or %USERPROFILE%\.tbbl\serviceAccount.json
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { initializeApp, cert } from 'firebase-admin/app';
@@ -26,6 +26,7 @@ import { processClockMail } from './clockmail.mjs';
 import { makeClockMailIo } from './clockmail-io.mjs';
 import { processListWarn } from './listwarn.mjs';
 import { makeListWarnIo } from './listwarn-io.mjs';
+import { planRun, nextState } from './ticker-plan.mjs';
 
 let transport = null;
 const transportOnce = async (cfg) => (transport ||= await createTransport(cfg));
@@ -116,83 +117,122 @@ const stamp = () => new Date().toLocaleString('en-US', { timeZone: 'America/New_
 
 // Commissioner "Set password" requests from the Owners screen. Own step: a problem here is logged and retried
 // next run, it never fails the clock (and a clock problem does not stop this). Only emails and outcomes are
-// logged, never a password.
+// logged, never a password. Returns true while a request is still being worked on (look again next minute).
 async function passwordStep() {
   try {
     const r = await failFast(processPasswordRequests(makePasswordIo(db, getAuth(app)), { log: (m) => console.log(`[${stamp()}] set-password ${m}`) }), 60000, 'The set-password step');
     if (r.done + r.failed + r.expired + r.busy + r.retry > 0) console.log(`[${stamp()}] set-password requests: done=${r.done} failed=${r.failed} expired=${r.expired} busy=${r.busy} retry=${r.retry}`);
+    return r.busy + r.retry > 0;
   } catch (e) {
     console.error(`[${stamp()}] set-password step FAILED (will retry next run): ${String((e && e.code) || 'error')}`);
+    return true;
   }
 }
 
-// "You're on the clock" emails (own step: a mail problem is logged and retried next run, it never fails the clock).
-// Runs after the clock step, so a pick auto-drafted in the same run is not emailed. Mail settings are only loaded when ON.
-async function clockMailStep() {
+const why = (e) => String((e && e.message) || e).replace(/\s+/g, ' ').slice(0, 300);
+const mailer = () => { const cfg = loadMailConfig(); return { cfg, sendMail: async (msg) => (await transportOnce(cfg)).sendMail(msg) }; };
+
+// Group pick emails. sw = config/email (cached up to 5 min), cfg0 = config/draft read once this run.
+async function groupMailStep(sw, cfg0) {
   try {
-    const sw = (await db.doc('config/clockEmail').get()).data();
-    if (!sw || sw.clockEmails !== true) return;
-    const cfg = loadMailConfig();
-    const cm = makeClockMailIo(db, { from: cfg.from, sendMail: async (msg) => (await transportOnce(cfg)).sendMail(msg) });
+    const { cfg, sendMail } = mailer();
+    const gio = { ...makeGroupMailIo(db), getSwitch: async () => sw, getConfig: async () => cfg0 };
+    const m = await runGroupMail(gio, { sendMail }, { from: cfg.from, to: cfg.to, siteUrl: cfg.siteUrl });
+    if (m.status !== 'idle') console.log(`[${stamp()}] group mail: ${m.status}; emails sent=${m.sent}${m.error ? '; error=' + m.error : ''}`);
+    return m.status;
+  } catch (e) {
+    console.error(`[${stamp()}] group mail FAILED (will retry next run): ${why(e)}`);
+    return 'retry';
+  }
+}
+
+// "You're on the clock" emails. Runs after the clock step, so a pick auto-drafted in the same run is not emailed.
+async function clockMailStep(sw, cfg0) {
+  try {
+    const { cfg, sendMail } = mailer();
+    const base = makeClockMailIo(db, { from: cfg.from, sendMail });
+    let first = true; // the step reads the draft twice: the first is this run's shared read, the second is a fresh re-check
+    const cm = { ...base, getSwitch: async () => sw, getConfig: async () => (first ? ((first = false), cfg0) : base.getConfig()) };
     const r = await failFast(processClockMail(cm, { siteUrl: cfg.siteUrl, log: (m) => console.log(`[${stamp()}] clock mail ${m}`) }), 60000, 'The on-the-clock email step');
     if (!['off', 'idle', 'done'].includes(r.status)) console.log(`[${stamp()}] clock mail: ${r.status}; emails sent=${r.sent}`);
+    return r.status;
   } catch (e) {
-    console.error(`[${stamp()}] clock mail FAILED (will retry next run): ${String((e && e.message) || e).replace(/\s+/g, ' ').slice(0, 300)}`);
+    console.error(`[${stamp()}] clock mail FAILED (will retry next run): ${why(e)}`);
+    return 'retry';
   }
 }
 
-// Auto-draft list warnings (own step; one full load only when the pick on the clock changes). See tools/listwarn.mjs.
-async function listWarnStep() {
+// Auto-draft list warnings (one full load only when the pick on the clock changes). See tools/listwarn.mjs.
+async function listWarnStep(sw, clockSw, cfg0) {
   try {
-    const sw = (await db.doc('config/listWarn').get()).data();
-    if (!sw || sw.listWarnings !== true) return;
-    const cfg = loadMailConfig();
-    const lw = makeListWarnIo(db, { from: cfg.from, sendMail: async (msg) => (await transportOnce(cfg)).sendMail(msg), loadFull: () => io.loadFull() });
+    const { cfg, sendMail } = mailer();
+    const lw = { ...makeListWarnIo(db, { from: cfg.from, sendMail, loadFull: () => io.loadFull() }), getSwitch: async () => sw, getClockSwitch: async () => clockSw, getConfig: async () => cfg0 };
     const r = await failFast(processListWarn(lw, { siteUrl: cfg.siteUrl, log: (m) => console.log(`[${stamp()}] list warning ${m}`) }), 60000, 'The list warning step');
     if (!['off', 'idle', 'done'].includes(r.status)) console.log(`[${stamp()}] list warnings: ${r.status}; emails sent=${r.sent}`);
+    return r.status;
   } catch (e) {
-    console.error(`[${stamp()}] list warning FAILED (will retry next run): ${String((e && e.message) || e).replace(/\s+/g, ' ').slice(0, 300)}`);
+    console.error(`[${stamp()}] list warning FAILED (will retry next run): ${why(e)}`);
+    return 'retry';
   }
 }
 
-// Owner invites from the Owners screen (own step, like the password requests). Mail settings are only loaded
-// when an invite is waiting, so a PC without mail.json keeps working until invites are used.
+// Owner invites from the Owners screen (alternative to temporary passwords). Mail settings are only loaded when an
+// invite is waiting. Returns true while one is still being worked on.
 async function inviteStep() {
   try {
     const pending = await db.collection('invites').where('state', 'in', ['pending', 'sending']).limit(1).get();
-    if (pending.empty) return;
-    const cfg = loadMailConfig();
-    const inv = makeInviteIo(db, getAuth(app), { from: cfg.from, sendMail: async (msg) => (await transportOnce(cfg)).sendMail(msg) });
+    if (pending.empty) return false;
+    const { cfg, sendMail } = mailer();
+    const inv = makeInviteIo(db, getAuth(app), { from: cfg.from, sendMail });
     const r = await failFast(processInvites(inv, { siteUrl: cfg.siteUrl, log: (m) => console.log(`[${stamp()}] invite ${m}`) }), 60000, 'The invite step');
     console.log(`[${stamp()}] invites: sent=${r.sent} failed=${r.failed} retry=${r.retry} busy=${r.busy}`);
+    return r.retry + r.busy > 0;
   } catch (e) {
-    console.error(`[${stamp()}] invite step FAILED (will retry next run): ${String((e && e.message) || e).replace(/\s+/g, ' ').slice(0, 300)}`);
+    console.error(`[${stamp()}] invite step FAILED (will retry next run): ${why(e)}`);
+    return true;
   }
 }
 
+// Which side steps run this minute is decided by tools/ticker-plan.mjs, remembered in a small file on this PC.
+// The GitHub Actions ticker keeps no files, so there every step runs on every run (it only runs every ~5 minutes).
+const STATE_FILE = join(homedir(), '.tbbl', 'ticker-state.json');
+const loadState = () => { try { return JSON.parse(readFileSync(STATE_FILE, 'utf8')); } catch { return null; } };
+const saveState = (st) => { try { writeFileSync(STATE_FILE, JSON.stringify(st)); } catch { /* next run just does more */ } };
+
+async function sideSteps() {
+  const now = Date.now();
+  const cfg0 = data(await db.doc('config/draft').get());
+  const sig = cfg0 ? `${cfg0.status}:${cfg0.currentPick}` : 'none';
+  const st = loadState();
+  const plan = planRun(st, { now, sig });
+  let sw = st && st.switches;
+  const slow = plan.slow || !sw;
+  if (slow) {
+    const [e, c, l] = await Promise.all(['config/email', 'config/clockEmail', 'config/listWarn'].map((p) => db.doc(p).get()));
+    sw = { group: data(e), clock: data(c), list: data(l) };
+  }
+  const due = (slow ? planRun(null, { now, sig }) : plan).due({
+    groupEmails: !!(sw.group && sw.group.groupEmails === true),
+    clockEmails: !!(sw.clock && sw.clock.clockEmails === true),
+    listWarnings: !!(sw.list && sw.list.listWarnings === true),
+  });
+  const r = {};
+  if (due.group) r.group = await groupMailStep(sw.group, cfg0);
+  if (due.clock) r.clock = await clockMailStep(sw.clock, cfg0);
+  if (due.list) r.list = await listWarnStep(sw.list, sw.clock, cfg0);
+  if (due.password) r.pw = await passwordStep();
+  if (due.invites) r.inv = await inviteStep();
+  saveState(nextState(st, { now, sig, slow, switches: sw, r }));
+}
+
+let failed = false;
 try {
   const r = await failFast(runTicker(io), 60000, 'The ticker');
   console.log(`[${stamp()}] ticker ok: ${r.ran ? 'worked' : 'nothing due'}; steps=${r.steps.join(',') || 'none'}; conflicts=${r.conflicts}; notices=${r.notices.length}`);
-  // Group pick emails (own step: a mail problem is logged and retried next run, it never fails the clock).
-  try {
-    const io = makeGroupMailIo(db);
-    const sw = await io.getSwitch();
-    if (sw && sw.groupEmails === true) {
-      const cfg = loadMailConfig();
-      const m = await runGroupMail(io, { sendMail: async (msg) => (await transportOnce(cfg)).sendMail(msg) }, { from: cfg.from, to: cfg.to, siteUrl: cfg.siteUrl });
-      console.log(`[${stamp()}] group mail: ${m.status}; emails sent=${m.sent}${m.error ? '; error=' + m.error : ''}`);
-    }
-  } catch (e) {
-    console.error(`[${stamp()}] group mail FAILED (will retry next run): ${String((e && e.message) || e).replace(/\s+/g, ' ').slice(0, 300)}`);
-  }
-  await clockMailStep();
-  await listWarnStep();
-  await passwordStep();
-  await inviteStep();
-  process.exit(0);
 } catch (e) {
+  failed = true;
   console.error(`[${stamp()}] ticker FAILED: ${e && e.message ? e.message : e}`);
-  await passwordStep();
-  await inviteStep();
-  process.exit(1);
 }
+// The email, password and invite steps run either way (a clock problem does not stop them, and the reverse).
+try { await sideSteps(); } catch (e) { console.error(`[${stamp()}] side steps FAILED (will retry next run): ${why(e)}`); }
+process.exit(failed ? 1 : 0);

@@ -5,11 +5,11 @@ import { onlineTeams, beatDue, onlineText, BEAT_MS, ONLINE_MS } from '../public/
 
 const NOW = 1_800_000_000_000, MIN = 60000;
 
-test('online = a beat within the last 12 minutes; teams merged, de-duplicated and sorted', () => {
+test('online = a beat within the last 25 minutes; teams merged, de-duplicated and sorted', () => {
   const docs = {
     u1: { teams: ['SCA'], at: NOW - 1 * MIN },
-    u2: { teams: ['RAV', 'COL'], at: NOW - 11 * MIN },
-    u3: { teams: ['LVB'], at: NOW - 13 * MIN },         // too old
+    u2: { teams: ['RAV', 'COL'], at: NOW - 24 * MIN },
+    u3: { teams: ['LVB'], at: NOW - 26 * MIN },         // too old
     u4: { teams: ['SCA'], at: NOW - 2 * MIN },          // same team on a second device
     u5: { teams: ['PLU'], at: NOW + 30 * MIN },         // bogus future time ignored
     u6: { at: NOW }, u7: null, u8: { teams: ['JER'], at: 'soon' },
@@ -20,7 +20,7 @@ test('online = a beat within the last 12 minutes; teams merged, de-duplicated an
   assert.equal(ONLINE_MS > 2 * BEAT_MS, true); // one late beat does not make a team flicker offline
 });
 
-test('a beat is written only for an owner with a visible page, at most every 5 minutes (or when forced)', () => {
+test('a beat is written only for an owner with a visible page, at most every 10 minutes (or when forced)', () => {
   const base = { teams: ['SCA'], visible: true, lastBeat: NOW - BEAT_MS, now: NOW };
   assert.equal(beatDue(base), true);
   assert.equal(beatDue({ ...base, lastBeat: null }), true);

@@ -98,7 +98,7 @@ Commissioner tab, section 3b: **Auto-draft list warnings**, default OFF. When ON
 
 ## Online now (who has the site open)
 
-Every signed-in owner's page, while it is in front, writes `presence/{login id}` with its team codes and the time every 5 minutes; the **Online now** line under the banner shows teams seen in the last 12 minutes (team codes only, never emails). A login with no team, such as a commissioner-only login, is not listed. The rules only let a login write its own entry with exactly the teams it owns. Free-plan cost: about N x N / 5 reads a minute with N teams online (10 online all day is about 14,000 reads in 12 hours), so watch the Firestore usage page during busy days. Publish the rules for this feature (auto-deploy does it on push).
+Every signed-in owner's page, while it is in front, writes `presence/{login id}` with its team codes and the time every 10 minutes; the **Online now** line under the banner shows teams seen in the last 25 minutes (team codes only, never emails). A login with no team, such as a commissioner-only login, is not listed. The rules only let a login write its own entry with exactly the teams it owns. Cost: about N x N / 10 reads a minute with N teams online (10 online all day is about 7,000 reads in 12 hours). Publish the rules for this feature (auto-deploy does it on push).
 
 ## Editing an owner (any time, including while live)
 

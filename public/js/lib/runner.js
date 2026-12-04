@@ -61,7 +61,9 @@ export async function runTicker(io, nowFn = Date.now, { maxSteps = 500, maxReloa
   const out = { ran: false, steps: [], conflicts: 0, notices: [] };
   const light = await io.loadLight();
   const c0 = light.config;
-  if (c0 && c0.status === 'live' && (light.tickAt == null || nowFn() - light.tickAt >= 2 * 60000)) await io.heartbeat(nowFn());
+  // "Clock last checked" heartbeat at most every 4 minutes (each write is read by every open page; the Monitor tab
+  // warns after 6 minutes without one, and the ticker runs every minute, so the gap stays under 6).
+  if (c0 && c0.status === 'live' && (light.tickAt == null || nowFn() - light.tickAt >= 4 * 60000)) await io.heartbeat(nowFn());
   if (!needsFullRun(light, nowFn())) return out;
   out.ran = true;
   let reloads = 0;

@@ -129,5 +129,7 @@ test('the site opens the setup screen for #setup links, and the ticker runs the 
   const ui = readFileSync(new URL('../public/js/ui.js', import.meta.url), 'utf8');
   assert.ok(ui.includes("/^#setup(?:\\?(.*))?$/") && ui.includes('Email me a link to set my password'));
   const tk = readFileSync(new URL('../tools/ticker.mjs', import.meta.url), 'utf8');
-  assert.equal((tk.match(/await inviteStep\(\);/g) || []).length, 2);
+  assert.ok(tk.includes('r.inv = await inviteStep();'));
+  // the side steps (invites included) run whether or not the clock step failed
+  assert.ok(tk.indexOf('try { await sideSteps(); }') > tk.indexOf('ticker FAILED'));
 });

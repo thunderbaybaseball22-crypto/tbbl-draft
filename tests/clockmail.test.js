@@ -116,7 +116,8 @@ test('Restart clears the sent list so a restarted draft emails again; rules: swi
 
 test('the ticker runs the step after the clock step, and the Commissioner tab has the switch', () => {
   const tk = readFileSync(new URL('../tools/ticker.mjs', import.meta.url), 'utf8');
-  assert.ok(tk.indexOf('await clockMailStep();') > tk.indexOf('runTicker(io)'));
+  assert.ok(tk.indexOf('try { await sideSteps(); }') > tk.indexOf('runTicker(io)'), 'email steps run after the clock step');
+  assert.ok(tk.includes('r.clock = await clockMailStep('));
   const ui = readFileSync(new URL('../public/js/ui.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('id="adm-clockmail"') && ui.includes("t.id === 'clockmail'") && ui.includes('S.setClockEmails(on)'));
 });

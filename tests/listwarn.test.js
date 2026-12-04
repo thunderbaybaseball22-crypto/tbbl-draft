@@ -141,7 +141,7 @@ test('Restart clears the record; switch and state are commissioner-only; ticker 
   const lw = rules.slice(rules.indexOf('match /listWarn/{id}'), rules.indexOf('match /logins/'));
   assert.match(lw, /allow write: if false;/);
   const tk = readFileSync(new URL('../tools/ticker.mjs', import.meta.url), 'utf8');
-  assert.ok(tk.indexOf('await listWarnStep();') > tk.indexOf('await clockMailStep();'), 'runs after the on-the-clock emails');
+  assert.ok(tk.indexOf('r.list = await listWarnStep(') > tk.indexOf('r.clock = await clockMailStep('), 'runs after the on-the-clock emails');
   const ui = readFileSync(new URL('../public/js/ui.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('id="adm-listwarn"') && ui.includes("t.id === 'listwarn'") && ui.includes('S.setListWarnings(on)'));
 });
