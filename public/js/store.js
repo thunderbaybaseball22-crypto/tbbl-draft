@@ -12,6 +12,7 @@ import { loadSchedule, loadPlayers, loadOwners, diffPlayers, diffSchedule, diffO
 import { cfgOut, pickOut, same, derivePlayers } from './lib/persist.js';
 import * as D from './lib/draft.js';
 import { beatDue } from './lib/presence.js';
+import { makeBackoff } from './lib/backoff.js';
 import { normName } from './lib/writein.js';
 import { tickQueues } from './lib/queue.js';
 import { planRestart, runPlan, lockedReason, confirmOk } from './lib/restart.js';
@@ -86,12 +87,13 @@ export async function start(fb) {
       sub(doc(db, 'queues', email), (s) => { const d = s.exists() ? s.data() : {}; store.queue = { items: d.items || [], autoDraft: !!d.autoDraft }; emit(); });
       sub(doc(db, 'config', 'restart'), (s) => { store.restart = s.exists() ? s.data() : null; emit(); });
       sub(doc(db, 'ticks', 'last'), (s) => { store.tickAt = s.exists() ? s.data().at : null; emit(); });
-      sub(query(collection(db, 'audit'), orderBy('at', 'desc'), limit(300)), (s) => {
-        store.audit = s.docs.map((d) => d.data()); emit();
-      });
       // Record that this login worked (shown to the commissioner on the Owners screen; not a security control).
       setDoc(doc(db, 'logins', email), { at: Date.now() }).catch(() => {});
       if (store.isAdmin) {
+        // The audit log is only shown on the commissioner screens; owners' pages do not load it (saves ~300 reads per page load).
+        sub(query(collection(db, 'audit'), orderBy('at', 'desc'), limit(300)), (s) => {
+          store.audit = s.docs.map((d) => d.data()); emit();
+        });
         sub(doc(db, 'config', 'lock'), (s) => { store.lock = s.exists() ? s.data() : null; emit(); });
         sub(doc(db, 'config', 'email'), (s) => { store.emailCfg = s.exists() ? s.data() : null; emit(); });
         sub(doc(db, 'groupMail', 'state'), (s) => { store.mailState = s.exists() ? s.data() : null; emit(); });
@@ -314,6 +316,7 @@ async function heartbeat(now) {
 }
 
 /** Called every second by the UI: runs lib/tick.js (start, auto-draft, skip, confirm, complete) against the live state. */
+const clockBackoff = makeBackoff();
 export async function autoAdvance(T) {
   const st = store.config && getState();
   if (busy || !st || store.restart) return; // a restart is (or was) under way: the clock stands still until it is finished
@@ -322,12 +325,15 @@ export async function autoAdvance(T) {
   const ctx = tickContext();
   const first = T.tick(st, ctx, now);
   if (!first.changed) return;
+  const key = `${first.kind}:${st.config.currentPick}`;
+  if (!clockBackoff.ready(key, now)) return; // this step kept failing: wait before trying it again (each try costs reads)
   busy = true;
   try {
     // A skip only becomes valid 1 s after the deadline; spread out competing clients
     await new Promise((r) => setTimeout(r, first.kind === 'skip' ? 1000 + Math.random() * 1500 : Math.random() * 500));
     await commit((s, n) => { const r = T.tick(s, ctx, n); if (!r.changed) throw new Error('nothing to do'); return r; }, { system: true });
-  } catch { /* another client won, or rules said not yet; next tick re-evaluates */ } finally { busy = false; }
+    clockBackoff.succeeded();
+  } catch { clockBackoff.failed(key, serverNow()); /* another client won, or the rules said not yet: tried again later, more slowly each time */ } finally { busy = false; }
 }
 // ---------- bulk writes (commissioner) ----------
 /** Run (batch) => batch.set/delete(...) operations in batches of 400 (Firestore allows 500). */
