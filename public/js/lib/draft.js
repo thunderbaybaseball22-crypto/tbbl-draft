@@ -296,6 +296,27 @@ export function voidPick(state, actor, overall, note, now) {
 }
 
 /** Reverse a void: the pick returns to its place (open, or skipped if it had been skipped before). */
+/**
+ * Un-skip (commissioner): a skipped pick becomes open again, as if its clock had not run out (for example it was
+ * skipped while the commissioner could not pause). If it now comes before the pick on the clock, it goes back on
+ * the clock with a fresh full clock (paused: a full paused clock) and the current pick waits its turn again.
+ */
+export function unskipPick(state, actor, overall, now) {
+  requireAdmin(actor);
+  const c0 = state.config;
+  if (!(c0.status === 'live' || c0.status === 'paused')) fail('Un-skip is available while the draft is live or paused');
+  const p0 = state.picks[overall];
+  if (!p0 || p0.status !== 'skipped') fail(`Pick ${overall} is not skipped`);
+  const s = clone(state);
+  const p = s.picks[overall];
+  const skippedAt = p.skippedAt;
+  p.status = 'open'; p.wasSkipped = false; p.skippedAt = null;
+  const c = s.config;
+  const before = c.currentPick;
+  if (earliestOpen(s) !== c.currentPick) putOnClock(s, now);
+  return { state: s, audit: [entry('unskip', actor, now, { overall, label: pickLabel(p), team: p.ownerTeam, skippedAt, onClock: c.currentPick === overall, previousOnClock: before })] };
+}
+
 export function unvoidPick(state, actor, overall, now) {
   requireAdmin(actor);
   const p0 = state.picks[overall];

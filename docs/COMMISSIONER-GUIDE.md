@@ -205,6 +205,17 @@ It writes in several steps (about 4 to 6 batches). If your connection drops part
 
 Before this goes live, publish the updated irestore.rules (the lock and Restart need them; the ticker also needs the new code) as in SETUP-DEPLOY.md.
 
+## Un-skipping a pick (it was skipped unfairly)
+
+Commissioner tab, section 5b: **Skipped picks** list and **Un-skip pick**. Use it when a pick was skipped through no fault of the owner, for example its clock ran out while you could not pause (Firebase was down, or you were away).
+
+- The pick becomes open again, as if its clock had not run out (it no longer counts as a late pick).
+- If it comes **before** the pick on the clock, it goes back **on the clock with a full clock** (a full paused clock if the draft is paused); the current pick waits its turn and gets its own full clock when it comes up again. If it comes after, it just waits its turn.
+- Works while live or paused, also while the real-draft lock is ON. Recorded in the audit log (type `unskip`).
+- You do not need it just to fill a skipped pick: the owner (or you, on the Players tab) can make a skipped pick any time.
+
+If Firebase is down nobody can save anything, so no pick can be skipped during the outage; when it comes back, at most the one pick that was on the clock is skipped, and the next pick gets a full fresh clock. Un-skip that one pick.
+
 ## Voiding or adding a pick
 
 ### Before the draft starts: use the draft-order CSV

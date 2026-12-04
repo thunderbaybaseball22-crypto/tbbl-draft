@@ -621,6 +621,7 @@ function fillAdmin(st) {
   const open = sortedPicks(st).filter((p) => p.status !== 'made' && p.status !== 'void');
   const openAndSkipped = sortedPicks(st).filter((p) => p.status === 'open' || p.status === 'skipped');
   const voided = sortedPicks(st).filter((p) => p.status === 'void');
+  const skippedPicks = sortedPicks(st).filter((p) => p.status === 'skipped');
   const live = c.status === 'live' || c.status === 'paused';
   const made = sortedPicks(st).filter((p) => p.status === 'made');
   if (!($('#tr-pick') && document.activeElement && ['tr-pick', 'tr-to', 'tr-note'].includes(document.activeElement.id))) {
@@ -633,11 +634,13 @@ function fillAdmin(st) {
       <button data-act="undo">Undo pick</button><br>
       <label>Replace with player ID <input id="ed-id" size="12"></label> <button data-act="edit">Replace player on that pick</button>`);
   }
-  if (!(document.activeElement && ['vd-pick', 'vd-note', 'ad-after', 'ad-team', 'uv-pick'].includes(document.activeElement.id))) {
+  if (!(document.activeElement && ['vd-pick', 'vd-note', 'ad-after', 'ad-team', 'uv-pick', 'us-pick'].includes(document.activeElement.id))) {
     keep('#adm-void', live ? `<p><label>Void pick <select id="vd-pick">${openAndSkipped.map((p) => `<option value="${p.overall}">${esc(label(p))}${p.overall === c.currentPick ? ' - ON CLOCK' : p.status === 'skipped' ? ' - skipped' : ''}</option>`).join('')}</select></label>
       <label>Note <input id="vd-note" maxlength="200"></label> <button data-act="voidpick">Void pick</button></p>
       <p class="note">Only a pick that has not been drafted can be voided. If it was drafted, use Undo (section 5) first. Voiding the pick on the clock moves the clock to the next open pick with a full clock. A voided pick stays on the board marked VOID and can never be drafted.</p>
       <p><label>Voided picks <select id="uv-pick">${voided.map((p) => `<option value="${p.overall}">${esc(label(p))}</option>`).join('')}</select></label> <button data-act="unvoidpick"${voided.length ? '' : ' disabled'}>Un-void pick</button></p>
+      <p><label>Skipped picks <select id="us-pick">${skippedPicks.map((p) => `<option value="${p.overall}">${esc(label(p))}${p.skippedAt ? ' - skipped ' + esc(ET(p.skippedAt)) : ''}</option>`).join('')}</select></label> <button data-act="unskippick"${skippedPicks.length ? '' : ' disabled'}>Un-skip pick</button></p>
+      <p class="note">Un-skip is for a pick that was skipped unfairly (for example its clock ran out while you could not pause). It becomes open again as if the clock had not run out. If it comes before the pick now on the clock, it goes back on the clock with a full clock and the current pick waits its turn. (A skipped pick can also simply be made late, by the owner or by you on the Players tab, without un-skipping it.)</p>
       <p><label>Add a pick after <select id="ad-after">${sortedPicks(st).map((p) => `<option value="${p.overall}">${esc(label(p))}</option>`).join('')}</select></label>
       <label>Owned by <select id="ad-team">${teamsOf(st).map((t) => `<option>${esc(t)}</option>`).join('')}</select></label> <button data-act="addpick">Add pick</button></p>
       <p class="note">The new pick is labeled with a letter (after 5.12 it becomes 5.12a; adding again gives 5.12b). Nothing else is renumbered. The team you choose owns it and is its original team. It can be traded, drafted, skipped and undone like any pick.</p>` : '<p>Void / add are available once the draft is live or paused. Before that, change the draft-order CSV and re-import it.</p>');
@@ -826,6 +829,13 @@ function adminAction(act, st, r, d = {}) {
       const n = sel('#ad-after'), team = $('#ad-team').value, p = st.picks[n];
       if (!p || !confirm(`Add a new pick for ${team} directly after ${label(p)}?`)) return;
       return S.commit((s, now, a) => D.addPick(s, a, n, team, now));
+    },
+    unskippick: () => {
+      const n = sel('#us-pick'), p = st.picks[n];
+      if (!p) return say('Choose a skipped pick first.', true);
+      const cur = st.config.currentPick, goesOnClock = cur == null || n < cur;
+      if (!confirm(`Un-skip ${label(p)}?\n\nIt becomes open again as if its clock had not run out.${goesOnClock ? `\nIt goes back ON THE CLOCK with a full clock${cur != null ? `, and ${label(st.picks[cur])} waits its turn` : ''}.` : '\nIt waits for its turn (it comes after the pick now on the clock).'}`)) return;
+      return S.commit((s, now, a) => D.unskipPick(s, a, n, now));
     },
     restart: async () => {
       const why = lockedReason(r.lock);
