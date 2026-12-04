@@ -60,6 +60,7 @@ export function planRestart(i) {
     { op: 'set', path: 'config/email', data: { groupEmails: false, enabledAt: (i.emailCfg && i.emailCfg.enabledAt) || null, by: i.by, at: i.now } },
     { op: 'delete', path: 'groupMail/state' },
     { op: 'delete', path: 'clockMail/state' }, // "you're on the clock" emails go out again for the restarted draft
+    { op: 'delete', path: 'listWarn/state' },  // and the Auto-draft list warnings
   ];
   const body = [];
   for (const k of Object.keys(i.picks).sort((a, b) => a - b)) {

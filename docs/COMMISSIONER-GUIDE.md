@@ -87,6 +87,15 @@ Commissioner tab, section 3b: **"You're on the clock" emails to owners**, defaul
 - Nothing is sent unless the ticker is running. A team with no owner email is skipped.
 - Volume: one email per pick, so 312 over the draft. Gmail's daily limit (around 500 for a personal account) is far above that, but keep it in mind together with the group pick emails.
 
+## Auto-draft list warnings
+
+Commissioner tab, section 3b: **Auto-draft list warnings**, default OFF. When ON, the ticker warns owners whose Auto-draft is ON but whose draft list has nothing usable left (it is empty, or everyone on it has been drafted or removed):
+
+- **Early warning** when one of their picks is 3 picks away from the clock (sooner if they first turn Auto-draft on with an empty list closer to their pick): "Add players on the Queue tab before your pick comes up."
+- **Final notice** when the pick is on the clock and Auto-draft could not pick: a red line in the "you're on the clock" email, or a short email of its own if those emails are OFF. So an owner never gets two emails at once.
+- At most one email per owner per pick; an owner with two picks in the window gets one email listing both. Refilling the list means nothing more is sent.
+- Checked each time the pick on the clock changes (one full load of the draft, not every minute). Restart clears the record. Nothing is sent unless the ticker is running. Section 3b shows the last warning and any send problem.
+
 ## Online now (who has the site open)
 
 Every signed-in owner's page, while it is in front, writes `presence/{login id}` with its team codes and the time every 5 minutes; the **Online now** line under the banner shows teams seen in the last 12 minutes (team codes only, never emails). A login with no team, such as a commissioner-only login, is not listed. The rules only let a login write its own entry with exactly the teams it owns. Free-plan cost: about N x N / 5 reads a minute with N teams online (10 online all day is about 14,000 reads in 12 hours), so watch the Firestore usage page during busy days. Publish the rules for this feature (auto-deploy does it on push).

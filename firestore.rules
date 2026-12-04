@@ -77,6 +77,21 @@ service cloud.firestore {
       allow delete: if isAdmin() && !locked();   // Restart clears it
     }
 
+    // config/listWarn: the commissioner's ON/OFF switch for Auto-draft list warnings (missing = OFF).
+    match /config/listWarn {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['listWarnings', 'by', 'at'])
+        && request.resource.data.listWarnings is bool;
+      allow delete: if false;
+    }
+    // listWarn/state: which list warnings were sent (written only by the ticker).
+    match /listWarn/{id} {
+      allow read: if isAdmin();
+      allow write: if false;
+      allow delete: if isAdmin() && !locked();   // Restart clears it
+    }
+
     // logins/{email}: "this login worked at ..." written by the owner at sign-in, read by the commissioner
     // for the Owners screen. Informational only.
     match /logins/{key} {

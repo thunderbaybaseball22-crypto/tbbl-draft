@@ -19,7 +19,7 @@ import { planRestart, runPlan, lockedReason, confirmOk } from './lib/restart.js'
 
 const store = {
   fb: null, user: null, isAdmin: false, teams: [], adminEmail: null,
-  config: null, picks: {}, basePlayers: [], removed: {}, presence: {}, invites: {}, mustChange: false, tempPw: [], queue: { items: [], autoDraft: false }, queues: {}, checks: [], tickAt: null, audit: [], owners: [], emailCfg: null, mailState: null, clockCfg: null, clockState: null, logins: {}, pwStatus: {}, lock: null, restart: null,
+  config: null, picks: {}, basePlayers: [], removed: {}, presence: {}, invites: {}, mustChange: false, tempPw: [], queue: { items: [], autoDraft: false }, queues: {}, checks: [], tickAt: null, audit: [], owners: [], emailCfg: null, mailState: null, clockCfg: null, clockState: null, listWarnCfg: null, listWarnState: null, logins: {}, pwStatus: {}, lock: null, restart: null,
   offset: 0, ready: false, error: null,
 };
 const listeners = new Set();
@@ -55,7 +55,7 @@ export async function start(fb) {
   setInterval(syncServerTime, 10 * 60 * 1000);
   onAuthStateChanged(fb.auth, async (u) => {
     unsubs.forEach((f) => f()); unsubs = [];
-    Object.assign(store, { user: u, isAdmin: false, teams: [], adminEmail: null, config: null, picks: {}, basePlayers: [], removed: {}, presence: {}, invites: {}, mustChange: false, tempPw: [], queue: { items: [], autoDraft: false }, queues: {}, checks: [], tickAt: null, audit: [], owners: [], emailCfg: null, mailState: null, clockCfg: null, clockState: null, logins: {}, pwStatus: {}, lock: null, restart: null, ready: !u });
+    Object.assign(store, { user: u, isAdmin: false, teams: [], adminEmail: null, config: null, picks: {}, basePlayers: [], removed: {}, presence: {}, invites: {}, mustChange: false, tempPw: [], queue: { items: [], autoDraft: false }, queues: {}, checks: [], tickAt: null, audit: [], owners: [], emailCfg: null, mailState: null, clockCfg: null, clockState: null, listWarnCfg: null, listWarnState: null, logins: {}, pwStatus: {}, lock: null, restart: null, ready: !u });
     lastBeat = null;
     emit();
     if (!u) return;
@@ -99,6 +99,8 @@ export async function start(fb) {
         sub(doc(db, 'groupMail', 'state'), (s) => { store.mailState = s.exists() ? s.data() : null; emit(); });
         sub(doc(db, 'config', 'clockEmail'), (s) => { store.clockCfg = s.exists() ? s.data() : null; emit(); });
         sub(doc(db, 'clockMail', 'state'), (s) => { store.clockState = s.exists() ? s.data() : null; emit(); });
+        sub(doc(db, 'config', 'listWarn'), (s) => { store.listWarnCfg = s.exists() ? s.data() : null; emit(); });
+        sub(doc(db, 'listWarn', 'state'), (s) => { store.listWarnState = s.exists() ? s.data() : null; emit(); });
         sub(collection(db, 'logins'), (s) => { const l = {}; s.forEach((d) => { l[d.id] = d.data().at; }); store.logins = l; emit(); });
         // Status only (never pwRequests, which holds the typed password): the browser never reads a password back.
         sub(collection(db, 'pwStatus'), (s) => { const p = {}; s.forEach((d) => { p[d.id] = d.data(); }); store.pwStatus = p; emit(); });
@@ -185,6 +187,8 @@ export const setGroupEmails = (on) => setDoc(doc(store.fb.db, 'config', 'email')
 });
 /** Commissioner: turn the "you're on the clock" emails to owners ON or OFF (default OFF; the ticker sends them). */
 export const setClockEmails = (on) => setDoc(doc(store.fb.db, 'config', 'clockEmail'), { clockEmails: !!on, by: store.user.email.toLowerCase(), at: Date.now() });
+/** Commissioner: turn the Auto-draft list warnings ON or OFF (default OFF; the ticker sends them). */
+export const setListWarnings = (on) => setDoc(doc(store.fb.db, 'config', 'listWarn'), { listWarnings: !!on, by: store.user.email.toLowerCase(), at: Date.now() });
 
 // ---------- owner invites (commissioner; sent by the ticker, see tools/invites.mjs) ----------
 /** Queue an invite email for each address (replaces an earlier one; the ticker sends it on its next run). */

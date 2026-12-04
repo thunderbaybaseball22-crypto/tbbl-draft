@@ -16,6 +16,7 @@ export function makeClockMailIo(db, { sendMail, from }) {
         return out.result;
       });
     },
+    async noticeFor(email) { return data(await db.doc(`notices/${email}`).get()); },
     send({ to, subject, text }) { return sendMail({ from, to, subject, text }); },
   };
 }

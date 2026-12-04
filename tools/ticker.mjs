@@ -24,6 +24,8 @@ import { processInvites } from './invites.mjs';
 import { makeInviteIo } from './invites-io.mjs';
 import { processClockMail } from './clockmail.mjs';
 import { makeClockMailIo } from './clockmail-io.mjs';
+import { processListWarn } from './listwarn.mjs';
+import { makeListWarnIo } from './listwarn-io.mjs';
 
 let transport = null;
 const transportOnce = async (cfg) => (transport ||= await createTransport(cfg));
@@ -139,6 +141,20 @@ async function clockMailStep() {
   }
 }
 
+// Auto-draft list warnings (own step; one full load only when the pick on the clock changes). See tools/listwarn.mjs.
+async function listWarnStep() {
+  try {
+    const sw = (await db.doc('config/listWarn').get()).data();
+    if (!sw || sw.listWarnings !== true) return;
+    const cfg = loadMailConfig();
+    const lw = makeListWarnIo(db, { from: cfg.from, sendMail: async (msg) => (await transportOnce(cfg)).sendMail(msg), loadFull: () => io.loadFull() });
+    const r = await failFast(processListWarn(lw, { siteUrl: cfg.siteUrl, log: (m) => console.log(`[${stamp()}] list warning ${m}`) }), 60000, 'The list warning step');
+    if (!['off', 'idle', 'done'].includes(r.status)) console.log(`[${stamp()}] list warnings: ${r.status}; emails sent=${r.sent}`);
+  } catch (e) {
+    console.error(`[${stamp()}] list warning FAILED (will retry next run): ${String((e && e.message) || e).replace(/\s+/g, ' ').slice(0, 300)}`);
+  }
+}
+
 // Owner invites from the Owners screen (own step, like the password requests). Mail settings are only loaded
 // when an invite is waiting, so a PC without mail.json keeps working until invites are used.
 async function inviteStep() {
@@ -170,6 +186,7 @@ try {
     console.error(`[${stamp()}] group mail FAILED (will retry next run): ${String((e && e.message) || e).replace(/\s+/g, ' ').slice(0, 300)}`);
   }
   await clockMailStep();
+  await listWarnStep();
   await passwordStep();
   await inviteStep();
   process.exit(0);

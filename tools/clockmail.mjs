@@ -20,7 +20,7 @@ export const MAX_ATTEMPTS = 5;
 const ET = (ms) => new Date(ms).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ET';
 
 /** The email to the owner of the pick on the clock. */
-export function composeClockEmail({ pick, owner, config, siteUrl, now }) {
+export function composeClockEmail({ pick, owner, config, siteUrl, now, listEmpty = false }) {
   const site = String(siteUrl || '').replace(/\/+$/, '');
   const team = pick.ownerTeam;
   const name = owner && owner.teamNames && owner.teamNames[team] ? ` (${owner.teamNames[team]})` : '';
@@ -32,6 +32,7 @@ export function composeClockEmail({ pick, owner, config, siteUrl, now }) {
     `Your pick is up: #${overallLabel(pick)} (${pickLabel(pick)}) for ${team}${name}${via}.`,
     config.deadline ? `Deadline: ${ET(config.deadline)}` : '',
   ];
+  if (listEmpty) lines.push('', 'AUTO-DRAFT COULD NOT PICK: your Auto-draft is on, but nothing on your draft list is still available. Make this pick yourself before the deadline.');
   if (!open) {
     lines.push(config.allowPickWhenClockPaused === false
       ? 'The countdown only runs 11:00 AM to 11:00 PM Eastern, so it is paused right now. You can make the pick once it opens at 11:00 AM ET.'
@@ -83,7 +84,8 @@ export async function processClockMail(io, { siteUrl = '', now = Date.now, token
   let sent = 0;
   try {
     for (const o of owners) {
-      const msg = composeClockEmail({ pick, owner: o, config: again, siteUrl, now: now() });
+      const nt = io.noticeFor ? await io.noticeFor(o.email) : null; // written by the clock step when the list ran out
+      const msg = composeClockEmail({ pick, owner: o, config: again, siteUrl, now: now(), listEmpty: !!(nt && nt.type === 'exhausted' && nt.overall === n) });
       await io.send({ to: o.email, subject: msg.subject, text: msg.text });
       sent++;
     }
