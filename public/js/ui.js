@@ -529,7 +529,7 @@ function adminSkeleton() {
     <section><h2>3b. Emails</h2><div id="adm-mail"></div><div id="adm-clockmail"></div><div id="adm-listwarn"></div></section>
     <section><h2>4. Trade a pick</h2><div id="adm-trade"></div></section>
     <section><h2>5. Undo / edit a made pick</h2><div id="adm-undo"></div></section>
-    <section><h2>5b. Void or add a pick (during the draft)</h2><p class="note">Works while the draft is live or paused, also while the real-draft lock is ON. Before the draft starts, change the draft-order CSV and re-import it instead. Restart draft undoes all of this.</p><div id="adm-void"></div></section>
+    <section><h2>5b. Void or add a pick</h2><p class="note">Works before the draft starts, while it is live and while it is paused, also while the real-draft lock is ON. Re-importing the draft order and Restart draft both undo voids and added picks, so make these after your last re-import.</p><div id="adm-void"></div></section>
     <section><h2>6. Write-in picks</h2><p class="note">Players picked who are not in the pool. They already count; confirm, edit or reject each one. Rejecting reopens the pick for the owner.</p><div id="adm-wi"></div></section>
     <section><h2>6b. Write-ins waiting in owners' draft lists</h2><p class="note">Tick "Verified" after you have checked the player. If auto-draft later picks him, the write-in is confirmed automatically (while your browser is open).</p><div id="adm-qwi"></div></section>
     <section><h2>7. Export</h2><button data-export="results">Results CSV (includes write-ins as PUID -1 / AAA)</button> <button data-export="newplayers">New players to create (write-ins only)</button> <button data-export="schedule">Draft-order CSV with players</button></section>
@@ -640,7 +640,7 @@ function fillAdmin(st) {
       <label>Replace with player ID <input id="ed-id" size="12"></label> <button data-act="edit">Replace player on that pick</button>`);
   }
   if (!(document.activeElement && ['vd-pick', 'vd-note', 'ad-after', 'ad-team', 'uv-pick', 'us-pick'].includes(document.activeElement.id))) {
-    keep('#adm-void', live ? `<p><label>Void pick <select id="vd-pick">${openAndSkipped.map((p) => `<option value="${p.overall}">${esc(label(p))}${p.overall === c.currentPick ? ' - ON CLOCK' : p.status === 'skipped' ? ' - skipped' : ''}</option>`).join('')}</select></label>
+    keep('#adm-void', c.status !== 'complete' ? `<p><label>Void pick <select id="vd-pick">${openAndSkipped.map((p) => `<option value="${p.overall}">${esc(label(p))}${p.overall === c.currentPick ? ' - ON CLOCK' : p.status === 'skipped' ? ' - skipped' : ''}</option>`).join('')}</select></label>
       <label>Note <input id="vd-note" maxlength="200"></label> <button data-act="voidpick">Void pick</button></p>
       <p class="note">Only a pick that has not been drafted can be voided. If it was drafted, use Undo (section 5) first. Voiding the pick on the clock moves the clock to the next open pick with a full clock. A voided pick stays on the board marked VOID and can never be drafted.</p>
       <p><label>Voided picks <select id="uv-pick">${voided.map((p) => `<option value="${p.overall}">${esc(label(p))}</option>`).join('')}</select></label> <button data-act="unvoidpick"${voided.length ? '' : ' disabled'}>Un-void pick</button></p>
@@ -648,7 +648,7 @@ function fillAdmin(st) {
       <p class="note">Un-skip is for a pick that was skipped unfairly (for example its clock ran out while you could not pause). It becomes open again as if the clock had not run out. If it comes before the pick now on the clock, it goes back on the clock with a full clock and the current pick waits its turn. (A skipped pick can also simply be made late, by the owner or by you on the Players tab, without un-skipping it.)</p>
       <p><label>Add a pick after <select id="ad-after">${sortedPicks(st).map((p) => `<option value="${p.overall}">${esc(label(p))}</option>`).join('')}</select></label>
       <label>Owned by <select id="ad-team">${teamsOf(st).map((t) => `<option>${esc(t)}</option>`).join('')}</select></label> <button data-act="addpick">Add pick</button></p>
-      <p class="note">The new pick is labeled with a letter (after 5.12 it becomes 5.12a; adding again gives 5.12b). Nothing else is renumbered. The team you choose owns it and is its original team. It can be traded, drafted, skipped and undone like any pick.</p>` : '<p>Void / add are available once the draft is live or paused. Before that, change the draft-order CSV and re-import it.</p>');
+      <p class="note">The new pick is labeled with a letter (after 5.12 it becomes 5.12a; adding again gives 5.12b). Nothing else is renumbered. The team you choose owns it and is its original team. It can be traded, drafted, skipped and undone like any pick.</p>` : '<p>The draft is complete: picks can no longer be voided or added.</p>');
   }
   const wis = made.filter((p) => p.writeIn);
   keep('#adm-wi', wis.length ? `<table><thead><tr><th scope="col">Pick</th><th scope="col">Player</th><th scope="col">Link / note</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody>${wis.map((p) => `<tr>

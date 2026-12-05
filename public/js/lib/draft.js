@@ -274,15 +274,15 @@ export function editPick(state, actor, overall, newPlayerId, now) {
 // ---------- void / un-void / add pick (commissioner, while the draft is live or paused) ----------
 // Before the draft starts use the draft-order CSV instead. A voided pick (status 'void') stays on the board,
 // is never put on the clock, skipped or drafted. An added pick gets a letter suffix (see lib/pickno.js).
-function requireRunning(state, what) {
-  const st = state.config.status;
-  if (st === 'pending') fail(`${what} works once the draft has started. Before that, change the draft-order CSV and re-import it.`);
-  if (st === 'complete') fail(`The draft is complete, so you cannot ${what.toLowerCase()}.`);
+/** Void and Add work before the draft starts, while it is live, and while it is paused; not once it is complete. */
+function requireNotComplete(state, what) {
+  if (state.config.status === 'complete') fail(`The draft is complete, so you cannot ${what.toLowerCase()}.`);
 }
+const running = (c) => c.status === 'live' || c.status === 'paused';
 
 export function voidPick(state, actor, overall, note, now) {
   requireAdmin(actor);
-  requireRunning(state, 'Void pick');
+  requireNotComplete(state, 'Void pick');
   const p0 = state.picks[overall];
   if (!p0) fail(`No such pick ${overall}`);
   if (p0.status === 'made') fail(`Pick ${pickLabel(p0)} has already been drafted. Undo it first, then void it.`, 'made');
@@ -291,7 +291,8 @@ export function voidPick(state, actor, overall, note, now) {
   const p = s.picks[overall];
   const wasSkipped = p.status === 'skipped';
   p.status = 'void'; p.voidedAt = now; p.voidedBy = actor.email; p.voidNote = String(note || '').slice(0, 200);
-  if (s.config.currentPick === overall || unfilled(s) === 0) putOnClock(s, now);
+  // before the start nothing is on the clock: the start puts the first open (non-void) pick on it
+  if (running(s.config) && (s.config.currentPick === overall || unfilled(s) === 0)) putOnClock(s, now);
   return { state: s, audit: [entry('void', actor, now, { overall, label: pickLabel(p), team: p.ownerTeam, wasSkipped, note: p.voidNote })] };
 }
 
@@ -339,7 +340,7 @@ export function unvoidPick(state, actor, overall, now) {
  */
 export function addPick(state, actor, afterOverall, team, now) {
   requireAdmin(actor);
-  requireRunning(state, 'Add pick');
+  requireNotComplete(state, 'Add pick');
   const after = state.picks[afterOverall];
   if (!after) fail(`No such pick ${afterOverall}`);
   team = String(team || '').trim().toUpperCase();

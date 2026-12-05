@@ -53,9 +53,27 @@ test('void is blocked on a filled pick with an undo-first message; undo then voi
   assert.equal(D.voidPick(u, admin, 1, '', T0 + 4000).state.picks[1].status, 'void');
 });
 
-test('void is not available before the start or after completion', () => {
-  assert.throws(() => D.voidPick(fresh(), admin, 1, '', T0), /CSV/);
-  assert.throws(() => D.addPick(fresh(), admin, 1, 'A', T0), /CSV/);
+test('void and add work before the start (nothing goes on the clock until the start), not after completion', () => {
+  let s = D.voidPick(fresh(), admin, 1, 'penalty', T0).state;
+  assert.equal(s.picks[1].status, 'void');
+  assert.equal(s.config.status, 'pending');
+  assert.equal(s.config.currentPick, null, 'no clock before the start');
+  s = D.addPick(s, admin, 2, 'A', T0).state;
+  const added = Object.values(s.picks).find((p) => p.added);
+  assert.equal(added.ownerTeam, 'A');
+  assert.equal(s.config.currentPick, null);
+  // the start skips the voided pick: the first open pick goes on the clock
+  const live = D.startDraft(s, admin, T0 + 1000).state;
+  assert.equal(live.config.currentPick, 2);
+  assert.ok(live.config.deadline > T0);
+  // un-void before the start also keeps the clock off
+  const uv = D.unvoidPick(s, admin, 1, T0).state;
+  assert.equal(uv.picks[1].status, 'open');
+  assert.equal(uv.config.currentPick, null);
+  // after completion: refused
+  const done = { ...live, config: { ...live.config, status: 'complete' } };
+  assert.throws(() => D.voidPick(done, admin, 3, '', T0), /complete/);
+  assert.throws(() => D.addPick(done, admin, 3, 'A', T0), /complete/);
 });
 
 test('voiding the on-clock pick moves the clock to the next open pick with a full clock', () => {
@@ -331,6 +349,7 @@ test('rules: void/add are commissioner-only by shape and work while locked; owne
   assert.match(picks, /allow create: if isAdmin\(\) && \(!locked\(\) \|\| addedPickShape\(\)\)/);
   assert.match(picks, /allow delete: if isAdmin\(\) && !locked\(\)/);
   assert.match(picks, /function addedPickShape/);
+  assert.match(picks, /cfg\(\)\.status in \['pending', 'live', 'paused'\]/, 'Add pick also works before the start');
   assert.match(picks, /n\.added == true && n\.status == 'open'/);
   assert.match(picks, /allow update: if isAdmin\(\) \|\| ownerMakesPick\(\) \|\| clockSkipsPick\(\)/);
   // the only owner update is status -> made; the clock-skip update is status -> skipped. Neither can write 'void'.

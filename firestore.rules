@@ -208,14 +208,14 @@ service cloud.firestore {
     match /picks/{n} {
       allow read: if signedIn();
       // Draft-order re-import (create/delete) is refused while the real-draft lock is ON. The ONE exception is the commissioner's
-      // mid-draft Add pick: a new OPEN pick flagged added, while the draft is live or paused (works while locked).
+      // Add pick: a new OPEN pick flagged added, before the start or while the draft is live or paused (works while locked).
       allow delete: if isAdmin() && !locked();
       allow create: if isAdmin() && (!locked() || addedPickShape());
       // Void / Un-void are commissioner updates (status open|skipped <-> void); owners can only fill picks (ownerMakesPick) and
       // nobody else can touch a pick, so owners cannot void, un-void or add.
       function addedPickShape() {
         let n = request.resource.data;
-        return cfg().status in ['live', 'paused']
+        return cfg().status in ['pending', 'live', 'paused']
           && n.added == true && n.status == 'open' && n.playerId == null && n.writeIn == null
           && n.base is number && n.addSeq is number && n.overall > n.base && n.overall < n.base + 1
           && n.ownerTeam == n.origTeam;
