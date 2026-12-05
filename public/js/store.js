@@ -55,6 +55,7 @@ export async function start(fb) {
   setInterval(syncServerTime, 10 * 60 * 1000);
   onAuthStateChanged(fb.auth, async (u) => {
     unsubs.forEach((f) => f()); unsubs = [];
+    if (auditUnsub) { auditUnsub(); auditUnsub = null; }
     Object.assign(store, { user: u, isAdmin: false, teams: [], adminEmail: null, config: null, picks: {}, basePlayers: [], removed: {}, presence: {}, invites: {}, mustChange: false, tempPw: [], queue: { items: [], autoDraft: false }, queues: {}, checks: [], tickAt: null, audit: [], owners: [], emailCfg: null, mailState: null, clockCfg: null, clockState: null, listWarnCfg: null, listWarnState: null, logins: {}, pwStatus: {}, lock: null, restart: null, ready: !u });
     lastBeat = null;
     emit();
@@ -90,10 +91,7 @@ export async function start(fb) {
       // Record that this login worked (shown to the commissioner on the Owners screen; not a security control).
       setDoc(doc(db, 'logins', email), { at: Date.now() }).catch(() => {});
       if (store.isAdmin) {
-        // The audit log is only shown on the commissioner screens; owners' pages do not load it (saves ~300 reads per page load).
-        sub(query(collection(db, 'audit'), orderBy('at', 'desc'), limit(300)), (s) => {
-          store.audit = s.docs.map((d) => d.data()); emit();
-        });
+        // The audit log is loaded by watchAudit() only while the Commissioner tab is open (owners never load it).
         sub(doc(db, 'config', 'lock'), (s) => { store.lock = s.exists() ? s.data() : null; emit(); });
         sub(doc(db, 'config', 'email'), (s) => { store.emailCfg = s.exists() ? s.data() : null; emit(); });
         sub(doc(db, 'groupMail', 'state'), (s) => { store.mailState = s.exists() ? s.data() : null; emit(); });
@@ -112,6 +110,20 @@ export async function start(fb) {
       }
     } catch (e) { store.error = e.message; store.ready = true; emit(); }
   });
+}
+
+// ---------- audit log (commissioner, Commissioner tab only) ----------
+// Loading it costs one read per entry, so it is only watched while the Commissioner tab is open, and only the
+// latest AUDIT_LIMIT entries. With the browser's local copy, coming back to the tab within ~30 minutes only reads
+// new entries.
+export const AUDIT_LIMIT = 150;
+let auditUnsub = null;
+export function watchAudit(on) {
+  if (on && store.isAdmin && store.fb && !auditUnsub) {
+    auditUnsub = onSnapshot(query(collection(store.fb.db, 'audit'), orderBy('at', 'desc'), limit(AUDIT_LIMIT)),
+      (s) => { store.audit = s.docs.map((d) => d.data()); emit(); },
+      (e) => { store.error = e.message; emit(); });
+  } else if (!on && auditUnsub) { auditUnsub(); auditUnsub = null; }
 }
 
 // ---------- auth ----------

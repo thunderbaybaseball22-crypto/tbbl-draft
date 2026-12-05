@@ -101,6 +101,7 @@ function render() {
   }
   $('#who').textContent = `${r.user.email}${r.isAdmin ? ' (commissioner)' : ''}${r.teams.length ? ' · team ' + r.teams.join(', ') : ''}`;
   const tabs = r.isAdmin ? [...TABS, ['admin', 'Commissioner'], ['monitor', 'Monitor']] : TABS;
+  S.watchAudit(r.isAdmin && ui.tab === 'admin'); // the audit log is only loaded while the Commissioner tab is open
   $('#nav').innerHTML = tabs.map(([k, n]) => `<button data-tab="${k}" aria-current="${ui.tab === k}">${esc(n)}</button>`).join('');
   updateBanner();
   updateOnline();
